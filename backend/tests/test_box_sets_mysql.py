@@ -31,7 +31,7 @@ def test_a_copy_is_made_edited_logged_undone_and_deleted(monkeypatch):
             payload = {
                 "username": f"boxes-{name}-{index}",
                 "email": f"box-{name}-{index}@ase3.com",
-                "password": "secret",
+                "password": "secret-password",
             }
             users.append(client.post("/users/register", json=payload).json()["id"])
             client.headers["X-CSRF-Token"] = client.post("/users/login", json=payload).json()[

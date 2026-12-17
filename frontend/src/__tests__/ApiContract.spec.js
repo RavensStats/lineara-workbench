@@ -39,6 +39,10 @@ import signView from '../views/SignView.vue?raw'
 import notificationBell from '../components/NotificationBell.vue?raw'
 import discussionLinks from '../components/DiscussionLinks.vue?raw'
 import queuesView from '../views/QueuesView.vue?raw'
+import useSiteConfig from '../composables/useSiteConfig.js?raw'
+import requestInviteForm from '../components/RequestInviteForm.vue?raw'
+import signupView from '../views/SignupView.vue?raw'
+import invitesPanel from '../components/admin/InvitesPanel.vue?raw'
 
 // Every call the frontend makes: the snippet must still be in the source file,
 // and the endpoint must exist in the contract.
@@ -136,6 +140,16 @@ const CALLS = [
   { method: 'get', path: '/tablets/{slug}/box-set', source: tabletsView, snippet: '/api/tablets/${encodeURIComponent(slug)}/box-set' },
   { method: 'post', path: '/box-sets', source: tabletsView, snippet: "'/api/box-sets'" },
   { method: 'patch', path: '/admin/users/{user_id}', source: adminView, snippet: '/api/admin/users/${user.id}' },
+  // Invite-only sign-up.
+  { method: 'get', path: '/config', source: useSiteConfig, snippet: "'/api/config'" },
+  { method: 'post', path: '/invites/requests', source: requestInviteForm, snippet: "'/api/invites/requests'" },
+  { method: 'get', path: '/invites/{token}', source: signupView, snippet: '/api/invites/${encodeURIComponent(INVITE.value)}' },
+  { method: 'get', path: '/admin/invite-requests', source: invitesPanel, snippet: "'/api/admin/invite-requests?status=pending'" },
+  { method: 'post', path: '/admin/invite-requests/{request_id}/approve', source: invitesPanel, snippet: '/api/admin/invite-requests/${request.id}/${verdict}' },
+  { method: 'post', path: '/admin/invite-requests/{request_id}/reject', source: invitesPanel, snippet: '/api/admin/invite-requests/${request.id}/${verdict}' },
+  { method: 'get', path: '/admin/invites', source: invitesPanel, snippet: '/api/admin/invites?status=${STATE.value}' },
+  { method: 'post', path: '/admin/invites', source: invitesPanel, snippet: "'/api/admin/invites'" },
+  { method: 'post', path: '/admin/invites/{invite_id}/revoke', source: invitesPanel, snippet: '/api/admin/invites/${invite.id}/revoke' },
 ]
 
 function resolve(schema) {
@@ -188,6 +202,20 @@ describe('API contract', () => {
   it('register and login accept the fields the frontend sends', () => {
     expect(requestFields('post', '/users/register')).toEqual(expect.arrayContaining(['email', 'username', 'password']))
     expect(requestFields('post', '/users/login')).toEqual(expect.arrayContaining(['email', 'username', 'password']))
+  })
+
+  it('invite-only sign-up sends and reads the declared fields', () => {
+    expect(requestFields('post', '/users/register')).toContain('invite')
+    expect(requestFields('post', '/invites/requests').sort()).toEqual(['email', 'name', 'reason', 'website'])
+    expect(responseFields('get', '/config', '200')).toEqual(['registration_mode'])
+    expect(responseFields('get', '/invites/{token}', '200')).toEqual(['email'])
+    expect(requestFields('post', '/admin/invites')).toEqual(['email'])
+    expect(responseFields('post', '/admin/invites', '201')).toEqual(expect.arrayContaining(['invite', 'link', 'emailed']))
+    expect(responseFields('post', '/admin/invite-requests/{request_id}/approve', '200').sort()).toEqual(['invite', 'request'])
+    const invite = contract.components.schemas.AdminInvite.properties
+    for (const field of ['id', 'email', 'status', 'created_at', 'expires_at', 'used_by']) expect(invite).toHaveProperty(field)
+    const request = contract.components.schemas.AdminInviteRequest.properties
+    for (const field of ['id', 'name', 'email', 'reason', 'created_at']) expect(request).toHaveProperty(field)
   })
 
   it('login returns the authenticated flag and user id and email the frontend reads', () => {

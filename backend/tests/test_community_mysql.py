@@ -39,7 +39,7 @@ def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypat
                 payload = {
                     "email": f"{name}-{index}@ase3.com",
                     "username": f"forum-{name}-{index}",
-                    "password": "secret",
+                    "password": "secret-password",
                 }
                 registered = client.post("/users/register", json=payload)
                 assert registered.status_code == 201
@@ -182,7 +182,7 @@ def test_symbol_discussions_title_uniqueness_and_tree(monkeypatch):
             credentials = {
                 "email": f"{name}@ase3.com",
                 "username": f"symbol-{name}",
-                "password": "secret",
+                "password": "secret-password",
             }
             user_id = owner.post("/users/register", json=credentials).json()["id"]
             owner.headers["X-CSRF-Token"] = owner.post("/users/login", json=credentials).json()[

@@ -8,7 +8,17 @@ from mysql.connector import Error as DatabaseError
 from backend.app.auth import (CurrentUser, AuthenticatedWrite, COOKIE_NAME, SESSION_SECONDS,
                               cookie_secure, csrf_token, is_admin, is_reviewer, token_hash, require_ajax)
 from backend.app.model.user import SessionUser
-from backend.app.rate_limit import FAILED_LOGINS
+from backend.app.rate_limit import FAILED_LOGINS, REGISTRATIONS, client_key
+from backend.app.invites import (
+    INVITE_NOT_VALID,
+    INVITE_WRONG_EMAIL,
+    InvalidInvite,
+    InviteDataController,
+    normalise_email,
+    registration_mode,
+    token_digest,
+)
+from backend.app.routes.invite_routes import get_invite_data_controller
 from backend.app.model.analysis import AnalysisHistoryDetail, AnalysisHistoryPage, ApiError, AnalysisComment, CommentCreate
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController
 
@@ -30,6 +40,14 @@ UserController = Annotated[UserDataController, Depends(get_user_data_controller)
     response_model=UserPublic,
     status_code=status.HTTP_201_CREATED,
     responses={
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "Invite-only sign-up: no invite, or it is not valid for this email.",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": ApiError,
+            "description": "More than 5 registrations an hour from this client address.",
+        },
         status.HTTP_409_CONFLICT: {
             "model": RegistrationConflict,
             "description": "An account with this email or username already exists.",
@@ -50,14 +68,49 @@ UserController = Annotated[UserDataController, Depends(get_user_data_controller)
         },
     },
 )
-def register(payload: UserCreate, user_data_controller: UserController) -> UserPublic:
+def register(
+    payload: UserCreate,
+    user_data_controller: UserController,
+    request: Request,
+    invite_controller: Annotated[InviteDataController, Depends(get_invite_data_controller)],
+) -> UserPublic:
+    # Each registration hashes a password (~0.8 s of CPU): at most 5 an hour per client address.
+    REGISTRATIONS.hit(
+        client_key(request), "Too many registrations from your network. Try again later."
+    )
+    invite = None
+    email = normalise_email(str(payload.email))
+    if registration_mode() == "invite":
+        # Invite-only sign-up: the invite must be valid and for this email. It is checked here,
+        # before the password is hashed, and used up in the transaction that creates the account.
+        invite = (payload.invite or "").strip()
+        if not invite:
+            raise HTTPException(403, "Registration is by invitation. Request an invite first.")
+        try:
+            invited = invite_controller.valid_email(token_digest(invite))
+        except DatabaseError as error:
+            raise HTTPException(503, "Invite storage is unavailable.") from error
+        if invited is None:
+            raise HTTPException(403, INVITE_NOT_VALID)
+        if invited != email:
+            raise HTTPException(403, INVITE_WRONG_EMAIL)
     try:
+        kwargs = {"invite": invite} if invite else {}
         user = user_data_controller.create_user(
             email=str(payload.email),
             username=str(payload.username),
             password=payload.password,
+            **kwargs,
         )
+    except InvalidInvite as error:
+        raise HTTPException(
+            403, INVITE_WRONG_EMAIL if error.wrong_email else INVITE_NOT_VALID
+        ) from error
     except DuplicateUserError as error:
+        # With an invite, an email that is already registered gets the invalid-invite answer, so
+        # the form does not tell anyone which addresses have accounts.
+        if invite and error.field != "username":
+            raise HTTPException(403, INVITE_NOT_VALID) from error
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "duplicate_user", "field": error.field},

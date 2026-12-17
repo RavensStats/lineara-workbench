@@ -24,7 +24,7 @@ def test_history_survives_new_session_and_is_private(monkeypatch):
     try:
         with TestClient(app, base_url="https://testserver", headers={"X-Requested-With": "ASE"}) as owner, TestClient(app, base_url="https://testserver", headers={"X-Requested-With": "ASE"}) as other:
             for index, client in enumerate((owner, other)):
-                payload = {"username": f"history-{name}-{index}", "email": f"{name}-{index}@ase3.com", "password": "secret"}
+                payload = {"username": f"history-{name}-{index}", "email": f"{name}-{index}@ase3.com", "password": "secret-password"}
                 registration = client.post("/users/register", json=payload)
                 assert registration.status_code == 201
                 users.append(registration.json()["id"])
@@ -65,7 +65,7 @@ def test_history_survives_new_session_and_is_private(monkeypatch):
             owner.cookies.set(COOKIE_NAME, token)
             assert owner.get("/users/me/analyses").status_code == 401
             owner.cookies.clear()
-            login = owner.post("/users/login", json={"username": f"history-{name}-0", "password": "secret"})
+            login = owner.post("/users/login", json={"username": f"history-{name}-0", "password": "secret-password"})
             assert login.status_code == 200
             assert owner.get(f"/users/me/analyses/{identifier}").json() == saved.json()
             token = owner.cookies.get(COOKIE_NAME)

@@ -1,13 +1,28 @@
 <script setup>
-import { useAuth } from '../composables/useAuth'
+import { onBeforeUnmount, ref } from 'vue'
+import RequestInviteForm from '../components/RequestInviteForm.vue'
+import { REGISTERED, useAuth } from '../composables/useAuth'
+import { useSiteConfig } from '../composables/useSiteConfig'
 
 const { username, password, pending, error, submit } = useAuth('login')
+// Invite-only sign-up: instead of signing up, visitors ask for an invite.
+const { registrationMode } = useSiteConfig()
+const ASKING = ref(false)
+// Just signed up: say the account was made (once).
+const CREATED = REGISTERED.value
+onBeforeUnmount(() => {
+  REGISTERED.value = false
+})
 </script>
 
 <template>
   <main class="px-4 pt-20">
     <form class="mx-auto flex max-w-sm flex-col gap-3 rounded-3xl bg-card p-6" :aria-busy="pending" @submit.prevent="submit">
       <h1 class="text-center text-4xl font-black uppercase">LOGIN</h1>
+
+      <p v-if="CREATED" role="status" class="text-center" data-testid="registered">
+        Your account was created. Log in to continue.
+      </p>
 
       <input
         v-model="username"
@@ -41,5 +56,19 @@ const { username, password, pending, error, submit } = useAuth('login')
         Log in
       </button>
     </form>
+
+    <p v-if="registrationMode !== 'invite'" class="mx-auto mt-4 max-w-sm text-center">
+      No account?
+      <RouterLink to="/signup" class="underline" data-testid="signup-link">Sign up</RouterLink>
+    </p>
+    <div v-else class="mx-auto mt-4 max-w-sm">
+      <p v-if="!ASKING" class="text-center">
+        No account?
+        <button type="button" class="cursor-pointer underline" data-testid="request-invite-open" @click="ASKING = true">
+          Request an invite
+        </button>
+      </p>
+      <RequestInviteForm v-else />
+    </div>
   </main>
 </template>

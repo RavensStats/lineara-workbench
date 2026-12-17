@@ -2,7 +2,11 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { acceptSession, loginDestination } from '../state/session'
 
-export function useAuth(mode) {
+// Set after a registration, so the login page it opens can confirm the account was made.
+export const REGISTERED = ref(false)
+
+// `invite`: a ref with an invite token to register with (invite-only sign-up), sent when set.
+export function useAuth(mode, { invite = null } = {}) {
   const router = useRouter()
   const route = useRoute()
   const username = ref('')
@@ -18,6 +22,7 @@ export function useAuth(mode) {
     try {
       const payload = { username: username.value.trim(), password: password.value }
       if (mode === 'register') payload.email = email.value.trim()
+      if (mode === 'register' && invite?.value) payload.invite = invite.value
       const response = await fetch(`/api/users/${mode}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ASE' },
@@ -29,7 +34,11 @@ export function useAuth(mode) {
         error.value = {
           401: 'Incorrect username or password.',
           422: 'Please check your details.',
+          429: 'Too many attempts. Please wait and try again later.',
         }[response.status] || 'The service is unavailable. Please try again later.'
+        if (response.status === 403 && mode === 'register') {
+          error.value = typeof body?.detail === 'string' ? body.detail : 'Registration needs a valid invite.'
+        }
         if (response.status === 409) {
           error.value = duplicateField === 'email'
             ? 'This email is already registered. Please log in or use another email.'
@@ -41,6 +50,7 @@ export function useAuth(mode) {
       }
       const data = await response.json()
       if (mode === 'register') {
+        REGISTERED.value = true
         await router.push('/login')
       } else if (data.authenticated && Number.isSafeInteger(data.user?.id) && data.user.id > 0) {
         acceptSession(data)

@@ -7,9 +7,11 @@ import { SHOW_ACTIVITY } from '../state/preferences'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { loadSession, logoutSession, sessionAdmin, sessionReviewer, sessionUser } from '../state/session'
+import { useSiteConfig } from '../composables/useSiteConfig'
 
 const route = useRoute()
 const router = useRouter()
+const { registrationMode } = useSiteConfig() // invite-only sign-up: 'Request an invite'
 const loggingOut = ref(false)
 const logoutError = ref('')
 const OPEN = ref(null) // 'demos', 'account' or null
@@ -140,7 +142,7 @@ const itemClass = 'block whitespace-nowrap px-4 py-1.5 hover:bg-bar focus-visibl
             <NotificationBell v-if="sessionUser" />
             <template v-if="!sessionUser">
                 <RouterLink to="/login" :class="linkClass" exact-active-class="font-bold underline">Log in</RouterLink>
-                <RouterLink to="/signup" :class="linkClass" exact-active-class="font-bold underline">Sign up</RouterLink>
+                <RouterLink to="/signup" :class="linkClass" exact-active-class="font-bold underline">{{ registrationMode === 'invite' ? 'Request an invite' : 'Sign up' }}</RouterLink>
             </template>
 
             <div v-else class="relative">

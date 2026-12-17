@@ -14,10 +14,20 @@ class User(BaseModel):
     is_reviewer: bool = False
 
 
+MIN_PASSWORD = 10  # new accounts; logging in accepts any length, for accounts made before
+
+
 class UserCreate(BaseModel):
     email: EmailStr = Field(max_length=255)
     username: str = Field(min_length=1, max_length=255, pattern=r"\S")
-    password: str = Field(min_length=1, max_length=1024, repr=False)
+    password: str = Field(min_length=MIN_PASSWORD, max_length=1024, repr=False)
+    invite: str | None = Field(
+        default=None,
+        max_length=100,
+        repr=False,
+        description="The token from an invite link; required when REGISTRATION_MODE is invite, "
+        "ignored otherwise.",
+    )
 
 
 class UserLogin(BaseModel):

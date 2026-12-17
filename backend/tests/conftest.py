@@ -14,10 +14,28 @@ def private_tablet_storage(monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def fresh_rate_limits():
     """Rate limits (#98) are per process: start every test from zero."""
-    from backend.app.rate_limit import COMMENTS, FAILED_LOGINS, UPLOADS
+    from backend.app.invites import NOTIFIER
+    from backend.app.rate_limit import (
+        COMMENTS,
+        FAILED_LOGINS,
+        INVITE_CHECKS,
+        INVITE_REQUESTS_DAY,
+        INVITE_REQUESTS_HOUR,
+        REGISTRATIONS,
+        UPLOADS,
+    )
 
-    for limit in (COMMENTS, FAILED_LOGINS, UPLOADS):
+    for limit in (
+        COMMENTS,
+        FAILED_LOGINS,
+        UPLOADS,
+        INVITE_REQUESTS_HOUR,
+        INVITE_REQUESTS_DAY,
+        INVITE_CHECKS,
+        REGISTRATIONS,
+    ):
         limit.reset()
+    NOTIFIER.reset()
 
 
 class RecordedNotifications:
