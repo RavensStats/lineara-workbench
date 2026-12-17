@@ -52,7 +52,9 @@ class AccountDataController(DataController):
                     raise WrongPassword
                 if user["is_admin"]:
                     cursor.execute(
-                        "SELECT COUNT(*) AS n FROM `user` WHERE is_admin AND id <> %s",
+                        # A suspended admin cannot log in, so does not count.
+                        "SELECT COUNT(*) AS n FROM `user` WHERE is_admin AND id <> %s "
+                        "AND suspended_at IS NULL AND deleted_at IS NULL",
                         (user_id,),
                     )
                     if cursor.fetchone()["n"] == 0:

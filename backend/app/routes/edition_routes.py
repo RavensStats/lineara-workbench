@@ -17,6 +17,7 @@ from mysql.connector import Error as DatabaseError
 from backend.app import corpus, edition_export, glyph_index
 from backend.app.auth import Admin, AdminWrite, AuthenticatedWrite, CurrentUser
 from backend.app.data_controller.analysis_data_controller import describe_sign, read_signs
+from backend.app.data_controller.user_data_controller import AccountInactive
 from backend.app.data_controller.edition_data_controller import (
     AlreadySo,
     EditionDataController,
@@ -496,6 +497,10 @@ def set_voting_rights(
         try:
             if not editions.set_voting_rights(user_id, admin.id, request.can_vote, request.reason):
                 raise HTTPException(404, "User not found.")
+        except AccountInactive as error:
+            raise HTTPException(
+                409, f"This account is {error.state}: its voting rights cannot be changed."
+            ) from error
         except AlreadySo as error:
             raise HTTPException(
                 409,

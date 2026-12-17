@@ -84,6 +84,8 @@ function search() {
 
 // Explains why a box can't be changed, or null when it can.
 function lockReason(user, role) {
+  if (user.state === 'deleted') return 'Deleted account.'
+  if (user.state === 'suspended') return 'Suspended: lift the suspension first.'
   if (role === 'admin' && isSelf(user) && user.admin)
     return 'You cannot remove your own admin role.'
   if (role === 'reviewer' && user.reviewer_from_env)
@@ -155,6 +157,53 @@ const EVERYONE = ref(false)
 // Or each tablet's accepted edition release only: one agreed version per tablet (workbench).
 const ACCEPTED_ONLY = ref(false)
 const VOTING = ref(null) // the user whose voting rights are open
+
+// Account states: an admin suspends an account, or lifts its suspension, with a reason that is
+// kept in the moderation log. Deleted and suspended accounts get no roles, voting rights or
+// reset links (the server refuses them with 409); deletion is final.
+const MIN_REASON = 15
+const STATE = ref(null) // { user, suspend } while the reason form is open
+const STATE_REASON = ref('')
+const STATE_REASON_OK = computed(
+  () => STATE_REASON.value.trim().split(/\s+/).join(' ').length >= MIN_REASON,
+)
+const isActive = (user) => (user.state ?? 'active') === 'active'
+
+function openState(user) {
+  STATE.value = { user, suspend: isActive(user) }
+  STATE_REASON.value = ''
+  NOTICE.value = ''
+  ERROR.value = ''
+}
+
+async function changeState() {
+  const { user, suspend } = STATE.value
+  SAVING.value = `${user.id}-state`
+  ERROR.value = ''
+  try {
+    const response = await sessionFetch(
+      `/api/admin/users/${user.id}/${suspend ? 'suspend' : 'unsuspend'}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: STATE_REASON.value }),
+      },
+    )
+    if (!response.ok)
+      throw new Error(await detail(response, 'The change could not be saved. Please try again.'))
+    const updated = await response.json()
+    USERS.value = USERS.value.map((row) => (row.id === updated.id ? updated : row))
+    if (VOTING.value?.id === updated.id) VOTING.value = null
+    NOTICE.value = suspend
+      ? `${updated.username} is suspended and was logged out everywhere.`
+      : `${updated.username} can log in again.`
+    STATE.value = null
+  } catch (error) {
+    ERROR.value = failure(error)
+  } finally {
+    SAVING.value = null
+  }
+}
 
 async function download(kind) {
   EXPORTING.value = kind
@@ -316,6 +365,7 @@ onMounted(async () => {
               </th>
               <th scope="col" class="py-2 pr-4 text-center">Voting</th>
               <th scope="col" class="py-2 pr-4 text-center">Password</th>
+              <th scope="col" class="py-2 pr-4 text-center">Account</th>
             </tr>
           </thead>
           <tbody>
@@ -323,12 +373,24 @@ onMounted(async () => {
               v-for="user in USERS"
               :key="user.id"
               class="border-b border-ink/10"
+              :class="{ 'text-ink/60': !isActive(user) }"
               data-testid="admin-user"
             >
               <th scope="row" class="py-2 pr-4 font-normal">
                 <span class="font-semibold">{{ user.username }}</span>
                 <span v-if="isSelf(user)" class="text-ink/80"> (you)</span>
+                <span
+                  v-if="!isActive(user)"
+                  class="ml-1 rounded bg-ink/10 px-1.5 text-xs font-semibold uppercase"
+                  data-testid="account-state"
+                  >{{ user.state }}</span
+                >
                 <span class="block text-sm text-ink/80">{{ user.email }}</span>
+                <span
+                  v-if="user.state === 'suspended' && user.suspended_reason"
+                  class="block text-xs text-ink/80"
+                  >Suspended: “{{ user.suspended_reason }}”</span
+                >
               </th>
               <td v-for="role in ROLES" :key="role.key" class="py-2 pr-4 text-center">
                 <input
@@ -347,6 +409,7 @@ onMounted(async () => {
               </td>
               <td class="py-2 pr-4 text-center">
                 <span v-if="isSelf(user)" class="text-xs text-ink/80">Not your own</span>
+                <span v-else-if="!isActive(user)" class="text-xs text-ink/80">—</span>
                 <button
                   v-else
                   type="button"
@@ -359,7 +422,9 @@ onMounted(async () => {
                 </button>
               </td>
               <td class="py-2 pr-4 text-center">
+                <span v-if="!isActive(user)" class="text-xs text-ink/80">—</span>
                 <button
+                  v-else
                   type="button"
                   class="cursor-pointer text-sm underline disabled:opacity-60"
                   :disabled="SAVING !== null"
@@ -370,10 +435,71 @@ onMounted(async () => {
                   Reset link
                 </button>
               </td>
+              <td class="py-2 pr-4 text-center">
+                <span v-if="isSelf(user)" class="text-xs text-ink/80">Not your own</span>
+                <span v-else-if="user.state === 'deleted'" class="text-xs text-ink/80"
+                  >Deleted (final)</span
+                >
+                <button
+                  v-else
+                  type="button"
+                  class="cursor-pointer text-sm underline disabled:opacity-60"
+                  :disabled="SAVING !== null"
+                  :aria-expanded="STATE?.user.id === user.id"
+                  data-testid="state-open"
+                  @click="STATE?.user.id === user.id ? (STATE = null) : openState(user)"
+                >
+                  {{ isActive(user) ? 'Suspend' : 'Lift suspension' }}
+                </button>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <section
+        v-if="STATE"
+        class="mt-4 max-w-xl rounded-xl bg-card p-4"
+        :aria-label="`${STATE.suspend ? 'Suspend' : 'Lift the suspension of'} ${STATE.user.username}`"
+        data-testid="account-state-form"
+      >
+        <h3 class="font-bold">
+          {{ STATE.suspend ? 'Suspend' : 'Lift the suspension of' }} {{ STATE.user.username }}
+        </h3>
+        <p class="mt-1 text-sm text-ink/80">
+          {{
+            STATE.suspend
+              ? 'They are logged out everywhere and cannot log in, or be given roles, voting rights or a reset link, until the suspension is lifted. Their votes are kept but not counted.'
+              : 'They can log in again with their old password.'
+          }}
+        </p>
+        <label class="mt-3 block text-sm font-semibold" for="state-reason">
+          Reason (kept in the moderation log; at least {{ MIN_REASON }} characters)
+        </label>
+        <textarea
+          id="state-reason"
+          v-model="STATE_REASON"
+          maxlength="500"
+          rows="2"
+          class="mt-1 w-full rounded border border-ink/30 bg-white px-3 py-1.5"
+          data-testid="state-reason"
+        />
+        <div class="mt-2 flex gap-3">
+          <button
+            type="button"
+            class="cursor-pointer rounded px-4 py-1.5 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+            :class="STATE.suspend ? 'bg-confidence-low/15 text-confidence-low' : 'bg-bar'"
+            :disabled="SAVING !== null || !STATE_REASON_OK"
+            data-testid="state-change"
+            @click="changeState"
+          >
+            {{ STATE.suspend ? 'Suspend account' : 'Lift suspension' }}
+          </button>
+          <button type="button" class="cursor-pointer text-sm underline" @click="STATE = null">
+            Cancel
+          </button>
+        </div>
+      </section>
 
       <VotingRightsEditor
         v-if="VOTING"

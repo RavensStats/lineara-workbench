@@ -24,6 +24,18 @@ def placeholder(reason: str | None) -> str:
     return REMOVED_BY_AUTHOR if reason == "author" else REMOVED_BY_MODERATOR
 
 
+def record_account(
+    cursor, *, actor_id: int, suspend: bool, user_id: int, reason: str, stamp: datetime
+) -> None:
+    """Append the audit row for suspending an account or lifting its suspension (call inside
+    that transaction). The account is the item: content_type 'user', content_id its id."""
+    cursor.execute(
+        "INSERT INTO moderation_action (actor_id, action, content_type, content_id, target_user_id, "
+        "reason, snapshot, created_at) VALUES (%s, %s, 'user', %s, %s, %s, NULL, %s)",
+        (actor_id, "suspend" if suspend else "unsuspend", user_id, user_id, reason, stamp),
+    )
+
+
 def record(
     cursor,
     *,

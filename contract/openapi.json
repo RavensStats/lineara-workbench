@@ -16,6 +16,21 @@
         "title": "AccountDeletion",
         "type": "object"
       },
+      "AccountSuspension": {
+        "description": "Suspending an account or lifting its suspension: the reason is kept in the moderation log.",
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "AccountSuspension",
+        "type": "object"
+      },
       "AddBox": {
         "properties": {
           "box": {
@@ -284,6 +299,40 @@
             "description": "Named in SIGN_REVIEWERS (by id or email), so a reviewer whatever the role says.",
             "title": "Reviewer From Env",
             "type": "boolean"
+          },
+          "state": {
+            "default": "active",
+            "description": "Deleted accounts (pseudonymised, final) and suspended ones cannot log in, and their roles, voting rights and password cannot be changed.",
+            "enum": [
+              "active",
+              "suspended",
+              "deleted"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suspended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended At"
+          },
+          "suspended_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspended Reason"
           },
           "username": {
             "title": "Username",
@@ -6909,7 +6958,7 @@
         ]
       },
       "post": {
-        "description": "An invite link for this email address, valid once for 7 days (shown once). Older active\ninvites for the same address are revoked.",
+        "description": "An invite link for this email address, valid once for 7 days (shown once). Older active\ninvites for the same address are revoked. A deleted account's pseudonymous address: 409\n(it could never register, and deletion is final).",
         "operationId": "create_invite_admin_invites_post",
         "parameters": [
           {
@@ -6969,6 +7018,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -7341,7 +7400,7 @@
     },
     "/admin/users/{user_id}/password-reset": {
       "post": {
-        "description": "A one-time link for this account to set a new password, valid for 24 hours (shown once:\nonly the token's hash is kept). It replaces an unused earlier link. Give it to the person\nover a channel you trust; using it ends all of the account's sessions.",
+        "description": "A one-time link for this account to set a new password, valid for 24 hours (shown once:\nonly the token's hash is kept). It replaces an unused earlier link. Give it to the person\nover a channel you trust; using it ends all of the account's sessions. A deleted or\nsuspended account gets no link (409).",
         "operationId": "create_password_reset_admin_users__user_id__password_reset_post",
         "parameters": [
           {
@@ -7413,6 +7472,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7440,6 +7509,258 @@
           }
         ],
         "summary": "Create Password Reset",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/suspend": {
+      "post": {
+        "description": "Suspend an account, with a reason of at least 15 characters (kept in the moderation log).\nIt is logged out everywhere, its unused password reset links stop working, and until the\nsuspension is lifted it cannot log in or be given roles, voting rights or a reset link. Its\nvotes are kept but not counted. Admins cannot suspend themselves; a deleted account: 409.",
+        "operationId": "suspend_user_admin_users__user_id__suspend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 18446744073709551615,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-csrf-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountSuspension"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Suspend User",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/unsuspend": {
+      "post": {
+        "description": "Lift a suspension, with a reason (kept in the moderation log). The account can log in\nagain with its old password. Not suspended, or deleted: 409.",
+        "operationId": "unsuspend_user_admin_users__user_id__unsuspend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 18446744073709551615,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-csrf-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountSuspension"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Unsuspend User",
         "tags": [
           "admin"
         ]

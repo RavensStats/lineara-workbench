@@ -55,6 +55,10 @@ unless asked for everyone's (`owner_trusted` marks each copy).
 ## Account deletion and moderation
 See docs/privacy.md: deleting an account pseudonymises it and removes its private data and
 uploaded image files; removals of community content are recorded in `moderation_action`.
+Admins suspend accounts from the Admin page (docs/roles.md); suspensions and lifted suspensions
+are recorded there too. Deleted and suspended accounts are refused on every path that could
+make them usable again: login, sessions, reset links (made or used), roles and voting rights
+(docs/state-machines.md, "Accounts").
 
 ## Left for later
 - There is no per-user disk quota beyond the daily upload count.

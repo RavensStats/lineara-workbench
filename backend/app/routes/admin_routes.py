@@ -13,7 +13,14 @@ from mysql.connector import Error as DatabaseError
 from backend.app import invites, training_export
 from backend.app.auth import Admin, AdminWrite, reviewer_from_env
 from backend.app.data_controller.correction_data_controller import CorrectionDataController
-from backend.app.data_controller.user_data_controller import LastAdmin, UserDataController
+from backend.app.data_controller.user_data_controller import (
+    DELETED_EMAIL_DOMAIN,
+    AccountInactive,
+    LastAdmin,
+    SuspensionConflict,
+    UserDataController,
+    account_state,
+)
 from backend.app.invites import InviteDataController
 from backend.app.training_export import ExportDataController
 from backend.app.model.analysis import ApiError
@@ -26,7 +33,13 @@ from backend.app.model.invite import (
     InviteDecision,
     InviteLink,
 )
-from backend.app.model.user import AdminUser, AdminUserPage, PasswordResetLink, RoleUpdate
+from backend.app.model.user import (
+    AccountSuspension,
+    AdminUser,
+    AdminUserPage,
+    PasswordResetLink,
+    RoleUpdate,
+)
 from backend.app.routes.edition_routes import (
     Editions,
 )  # accepted editions for the export (workbench)
@@ -51,7 +64,17 @@ def admin_user(row: dict) -> AdminUser:
         admin=bool(row["is_admin"]),
         reviewer=bool(row["is_reviewer"]),
         reviewer_from_env=reviewer_from_env(row["id"], row["email"]),
+        state=account_state(row),
+        suspended_at=_utc(row.get("suspended_at")),
+        suspended_reason=row.get("suspended_reason"),
     )
+
+
+def inactive(error: AccountInactive, what: str) -> HTTPException:
+    """409 for a change refused because the account is deleted or suspended."""
+    if error.state == "deleted":
+        return HTTPException(409, f"This account was deleted: {what}.")
+    return HTTPException(409, f"This account is suspended: {what}. Lift the suspension first.")
 
 
 @router.get("/users", response_model=AdminUserPage, responses=DENIED)
@@ -84,6 +107,8 @@ def set_roles(
         row = controller.set_roles(user_id, roles.admin, roles.reviewer)
     except LastAdmin as error:
         raise HTTPException(409, "The site needs at least one admin.") from error
+    except AccountInactive as error:
+        raise inactive(error, "its roles cannot be changed") from error
     except DatabaseError as error:
         raise HTTPException(503, "User storage is unavailable.") from error
     if row is None:
@@ -91,23 +116,73 @@ def set_roles(
     return admin_user(row)
 
 
+SUSPENSION_ERRORS = {**DENIED, 404: {"model": ApiError}, 409: {"model": ApiError}}
+
+
+def _suspension(
+    user_id: int, suspend: bool, change: AccountSuspension, admin, controller
+) -> AdminUser:
+    if user_id == admin.id:
+        raise HTTPException(409, "You cannot suspend your own account.")
+    try:
+        row = controller.set_suspended(
+            user_id,
+            admin.id,
+            suspend,
+            change.reason,
+            datetime.now(timezone.utc).replace(tzinfo=None),
+        )
+    except AccountInactive as error:
+        raise HTTPException(409, "This account was deleted; deletion cannot be undone.") from error
+    except SuspensionConflict as error:
+        raise HTTPException(409, error.message) from error
+    except DatabaseError as error:
+        raise HTTPException(503, "User storage is unavailable.") from error
+    if row is None:
+        raise HTTPException(404, "User not found.")
+    return admin_user(row)
+
+
+@router.post("/users/{user_id}/suspend", response_model=AdminUser, responses=SUSPENSION_ERRORS)
+def suspend_user(
+    user_id: Identifier, change: AccountSuspension, admin: AdminWrite, controller: UserController
+) -> AdminUser:
+    """Suspend an account, with a reason of at least 15 characters (kept in the moderation log).
+    It is logged out everywhere, its unused password reset links stop working, and until the
+    suspension is lifted it cannot log in or be given roles, voting rights or a reset link. Its
+    votes are kept but not counted. Admins cannot suspend themselves; a deleted account: 409."""
+    return _suspension(user_id, True, change, admin, controller)
+
+
+@router.post("/users/{user_id}/unsuspend", response_model=AdminUser, responses=SUSPENSION_ERRORS)
+def unsuspend_user(
+    user_id: Identifier, change: AccountSuspension, admin: AdminWrite, controller: UserController
+) -> AdminUser:
+    """Lift a suspension, with a reason (kept in the moderation log). The account can log in
+    again with its old password. Not suspended, or deleted: 409."""
+    return _suspension(user_id, False, change, admin, controller)
+
+
 @router.post(
     "/users/{user_id}/password-reset",
     response_model=PasswordResetLink,
     status_code=201,
-    responses={**DENIED, 404: {"model": ApiError}},
+    responses={**DENIED, 404: {"model": ApiError}, 409: {"model": ApiError}},
 )
 def create_password_reset(
     user_id: Identifier, admin: AdminWrite, controller: UserController
 ) -> PasswordResetLink:
     """A one-time link for this account to set a new password, valid for 24 hours (shown once:
     only the token's hash is kept). It replaces an unused earlier link. Give it to the person
-    over a channel you trust; using it ends all of the account's sessions."""
+    over a channel you trust; using it ends all of the account's sessions. A deleted or
+    suspended account gets no link (409)."""
     token, digest = invites.new_token()
     try:
         expires = controller.create_password_reset(
             user_id, admin.id, digest, datetime.now(timezone.utc).replace(tzinfo=None)
         )
+    except AccountInactive as error:
+        raise inactive(error, "it cannot be given a password reset link") from error
     except DatabaseError as error:
         raise HTTPException(503, "User storage is unavailable.") from error
     if expires is None:
@@ -338,7 +413,12 @@ def list_invites(
     return AdminInvitePage(items=[_admin_invite(row) for row in rows])
 
 
-@router.post("/invites", response_model=InviteLink, status_code=201, responses=DENIED)
+@router.post(
+    "/invites",
+    response_model=InviteLink,
+    status_code=201,
+    responses={**DENIED, 409: {"model": ApiError}},
+)
 def create_invite(
     payload: InviteCreate,
     admin: AdminWrite,
@@ -346,9 +426,13 @@ def create_invite(
     background: BackgroundTasks,
 ) -> InviteLink:
     """An invite link for this email address, valid once for 7 days (shown once). Older active
-    invites for the same address are revoked."""
+    invites for the same address are revoked. A deleted account's pseudonymous address: 409
+    (it could never register, and deletion is final)."""
+    email = invites.normalise_email(str(payload.email))
+    if email.endswith("@" + DELETED_EMAIL_DOMAIN):
+        raise HTTPException(409, "This address belongs to a deleted account; it cannot be invited.")
     try:
-        row, token = controller.create_invite(invites.normalise_email(str(payload.email)), admin.id)
+        row, token = controller.create_invite(email, admin.id)
     except DatabaseError as error:
         raise HTTPException(503, INVITES_UNAVAILABLE) from error
     return _link(row, token, background, admin)
