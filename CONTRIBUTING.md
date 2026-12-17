@@ -116,6 +116,28 @@ is not uploaded, because it copies the traces and step titles.
 uv run --project fraction-solver --no-sync python -m pytest fraction-solver/tests -ra
 ```
 
+## Database migrations
+
+A new database is created from `backend/app/database/init.sql`; an existing one is brought up to
+date by the migrations in `backend/app/database/*/`. **Migrations are applied in file-name
+order**, across all folders: each file starts with a three-digit number that no other migration
+uses (`029_fix_29.sql`, `303_invites.sql`), and the folders (`migration-auth/`,
+`migration-integrity/`, ...) only group related files. `sort` and `sort -V` on the file names
+give the same order.
+
+To add one:
+
+- take the next free number after the highest one, unless it must run earlier (then pick a free
+  number in the gap). Blocks so far: `0xx` the original schema, `2xx` workbench, `3xx` state
+  machines and invites, `4xx` sign-in, `5xx` privacy, `6xx` accounts;
+- add its path to `MIGRATIONS` in `scripts/schema_drift.py`, at its place in that order, and
+  to `RUN_ONCE` if it cannot be run twice;
+- put the same change into `init.sql`.
+
+`backend/tests/test_schema_files.py` fails if a file is missing from `MIGRATIONS`, if two share a
+number, or if `MIGRATIONS` is not in file-name order; the schema drift check in CI compares the
+result with `init.sql`. Never renumber or edit a migration once a deployed database has run it.
+
 ## Formatting
 
 Python is formatted with [Ruff](ruff.toml) and the frontend with

@@ -28,12 +28,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATABASE = ROOT / "backend" / "app" / "database"
 
-# Every migration, in the order a database created before it has to apply them. A test
+# Every migration, in the order a database created before it has to apply them: file-name order
+# (CONTRIBUTING.md, "Database migrations"). A test
 # (backend/tests/test_schema_files.py) fails if a .sql file in a migration folder is missing here.
 MIGRATIONS = [
     "base/000_base_user.sql",
     "migration-17/017_history.sql",
-    "fix-29/fix_29.sql",
+    "fix-29/029_fix_29.sql",
     "migration-52/052_sign_correction.sql",
     "migration-53/053_glyph_annotations.sql",
     "migration-60/060-migration.sql",
@@ -54,7 +55,7 @@ MIGRATIONS = [
     "migration-workbench/207_notifications.sql",
     "migration-integrity/301_state_machine_integrity.sql",
     "migration-integrity/302_state_machine_followups.sql",
-    "migration-invites/301_invites.sql",
+    "migration-invites/303_invites.sql",
     "migration-auth/401_password_reset.sql",
     "migration-auth/402_retire_dev_account.sql",
     "migration-privacy/501_privacy_moderation.sql",
@@ -63,7 +64,7 @@ MIGRATIONS = [
 # Migrations written to be run once (they say so at the top); every other one must be safe to
 # run again, and the check applies those a second time to prove it.
 RUN_ONCE = {
-    "fix-29/fix_29.sql",
+    "fix-29/029_fix_29.sql",
     "migration-60/074-symbol-discussions.sql",
     "migration-60/075-community-pagination.sql",
 }

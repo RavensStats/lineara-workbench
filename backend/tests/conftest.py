@@ -10,6 +10,23 @@ os.environ.setdefault("COMMUNITY_VISIBILITY", "public")
 
 
 @pytest.fixture(autouse=True)
+def no_real_database(request, monkeypatch):
+    """Only tests marked `mysql` reach a real database. Every other test sees one that is down,
+    at once: without this, a controller the test did not fake tries to connect and waits for the
+    timeout (seconds per call with no server), and in CI it could reach the MySQL container while
+    it is still starting, so the answer would depend on timing. A test that fakes the database
+    patches `mysql.connector.connect` itself, over this one."""
+    if request.node.get_closest_marker("mysql"):
+        return
+    import mysql.connector
+
+    def down(**kwargs):
+        raise mysql.connector.errors.InterfaceError("No database in unit tests (mark it mysql).")
+
+    monkeypatch.setattr(mysql.connector, "connect", down)
+
+
+@pytest.fixture(autouse=True)
 def private_tablet_storage(monkeypatch, tmp_path):
     monkeypatch.setenv("TABLET_STORAGE_DIR", str(tmp_path / "tablets"))
 
