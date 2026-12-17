@@ -221,7 +221,7 @@ describe('API contract', () => {
   it('invite-only sign-up sends and reads the declared fields', () => {
     expect(requestFields('post', '/users/register')).toContain('invite')
     expect(requestFields('post', '/invites/requests').sort()).toEqual(['email', 'name', 'reason', 'website'])
-    expect(responseFields('get', '/config', '200')).toEqual(['registration_mode'])
+    expect(responseFields('get', '/config', '200').sort()).toEqual(['reader', 'registration_mode', 'script'])
     expect(responseFields('post', '/invites/check', '200')).toEqual(['email'])
     expect(requestFields('post', '/admin/invites')).toEqual(['email'])
     expect(responseFields('post', '/admin/invites', '201')).toEqual(expect.arrayContaining(['invite', 'link', 'emailed']))

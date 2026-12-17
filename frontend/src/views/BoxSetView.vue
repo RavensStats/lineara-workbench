@@ -567,9 +567,9 @@ watch(() => route.params.id, load, { immediate: true })
             {{ TERMS.object }}, then name it.
           </template>
           Drag a box to move it and its corners to resize it. In <em>Draw a box</em> mode, drag on
-          the {{ TERMS.object }}. Dashed boxes differ from where this copy started; boxes you drew or renamed
-          stay grey until you save. Arrow keys move the selected box, Shift with arrows resizes it,
-          Delete removes it, Ctrl+Z undoes your last edit.
+          the {{ TERMS.object }}. Dashed boxes differ from where this copy started; boxes you drew
+          or renamed stay grey until you save. Arrow keys move the selected box, Shift with arrows
+          resizes it, Delete removes it, Ctrl+Z undoes your last edit.
         </p>
       </section>
 

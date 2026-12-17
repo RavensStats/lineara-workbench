@@ -67,8 +67,12 @@ def test_younger_futhark_lists_both_forms_of_a_rune(monkeypatch):
 
 @pytest.mark.parametrize("script", list(RUNES))
 def test_the_box_editor_saves_a_rune_name_and_refuses_others(
-    monkeypatch, owner, copy, fake, script
-):  # noqa: F811
+    monkeypatch,
+    owner,  # noqa: F811 (fixture)
+    copy,  # noqa: F811 (fixture)
+    fake,  # noqa: F811 (fixture)
+    script,
+):
     monkeypatch.setenv("SCRIPT", script)
     _count, rune, name, translit, char = RUNES[script]
     body = save(owner, copy, {"op": "update", "box_id": 2, "sign": rune.upper()}).json()
@@ -147,14 +151,11 @@ def test_linear_a_still_warms_its_reader_at_startup(monkeypatch, no_model_files)
 
 def test_an_unknown_script_stops_startup(monkeypatch):
     monkeypatch.setenv("SCRIPT", "klingon")
-    with pytest.raises(ValueError, match="klingon"):
-        with TestClient(app):
-            pass
+    with pytest.raises(ValueError, match="klingon"), TestClient(app):
+        pass
 
 
-def test_production_preflight_does_not_ask_a_rune_site_for_model_files(
-    monkeypatch, no_model_files
-):
+def test_production_preflight_does_not_ask_a_rune_site_for_model_files(monkeypatch, no_model_files):
     from types import SimpleNamespace
 
     from backend.app import preflight

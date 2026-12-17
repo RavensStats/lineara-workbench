@@ -729,7 +729,13 @@ def test_controller_starts_an_unread_analysis_with_no_boxes(monkeypatch):
     assert controller.create_from_analysis(7, 12) == (6, True)
     sql, params = cursor.execute.call_args.args
     assert sql.startswith("INSERT INTO box_set") and params[:7] == (
-        7, 12, None, None, "scholar", 640, 480
+        7,
+        12,
+        None,
+        None,
+        "scholar",
+        640,
+        480,
     )
     cursor.executemany.assert_not_called()  # the generic model's objects are not kept
 

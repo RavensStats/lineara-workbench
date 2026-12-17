@@ -84,7 +84,9 @@ PAINTS = ((0.66, 0.13, 0.09), (0.08, 0.07, 0.07), (0.88, 0.86, 0.80))  # red, bl
 
 
 def load_inventory(script: str) -> dict:
-    return yaml.safe_load((INVENTORIES / f"{INVENTORY_FILES.get(script, script)}.yaml").read_text(encoding="utf-8"))
+    return yaml.safe_load(
+        (INVENTORIES / f"{INVENTORY_FILES.get(script, script)}.yaml").read_text(encoding="utf-8")
+    )
 
 
 def glyphs(scripts: Iterable[str]) -> list[tuple[str, str, str]]:
