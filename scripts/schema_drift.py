@@ -54,6 +54,13 @@ MIGRATIONS = [
     "migration-workbench/207_notifications.sql",
     "migration-integrity/301_state_machine_integrity.sql",
 ]
+# Migrations written to be run once (they say so at the top); every other one must be safe to
+# run again, and the check applies those a second time to prove it.
+RUN_ONCE = {
+    "fix-29/fix_29.sql",
+    "migration-60/074-symbol-discussions.sql",
+    "migration-60/075-community-pagination.sql",
+}
 FRESH, MIGRATED = "drift_fresh", "drift_migrated"
 GENERATED_NAME = re.compile(r"_(ibfk|chk)_\d+$")
 
@@ -156,8 +163,8 @@ def main() -> int:
     subprocess.run(client, input=reset, text=True, check=True)
     load(client, FRESH, [DATABASE / "init.sql"])
     load(client, MIGRATED, [DATABASE / name for name in MIGRATIONS])
-    # Migrations must be rerunnable: applying them all again changes nothing.
-    load(client, MIGRATED, [DATABASE / name for name in MIGRATIONS])
+    # The others must be rerunnable: applying them again fails nothing and changes nothing.
+    load(client, MIGRATED, [DATABASE / name for name in MIGRATIONS if name not in RUN_ONCE])
 
     import mysql.connector  # the backend's driver
 

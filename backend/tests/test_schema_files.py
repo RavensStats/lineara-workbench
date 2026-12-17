@@ -29,3 +29,9 @@ def test_files_are_pointed_at_the_scratch_database():
     assert retarget(sql, "drift_x") == (
         "CREATE DATABASE IF NOT EXISTS drift_x\n  CHARACTER SET utf8mb4;\nUSE drift_x;\nSELECT 'USE ase3';"
     )
+
+
+
+def test_run_once_migrations_are_known_migrations():
+    module = drift_module()
+    assert module.RUN_ONCE <= set(module.MIGRATIONS)
