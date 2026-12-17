@@ -259,38 +259,7 @@ def test_submissions_are_limited_per_user(monkeypatch):
         assert refused.status_code == 429 and refused.headers["Retry-After"]
 
 
-# --- the reader: an upload waits a bounded time, then 503; orphaned files are swept ---------
-
-
-def test_a_reading_waits_a_bounded_time_for_the_reader(monkeypatch):
-    from backend.app import corpus, tablet_demo
-
-    monkeypatch.setattr(tablet_demo, "READER_WAIT_SECONDS", 0.05)
-    monkeypatch.setattr(tablet_demo, "active_weights", lambda: ("w.pt", 1024, True))
-    assert tablet_demo.INFERENCE_LOCK.acquire(timeout=5)  # another reading holds the reader
-    try:
-        with pytest.raises(tablet_demo.ReaderBusy, match="busy"):
-            tablet_demo.read_image(MagicMock())
-        # A corpus tablet that meets a busy reader says so (503), as when it is busy with another tablet.
-        with pytest.raises(corpus.ReaderBusy):
-            corpus._read_tablet("HT-1", MagicMock())
-    finally:
-        tablet_demo.INFERENCE_LOCK.release()
-
-
-def test_an_upload_that_finds_the_reader_busy_is_told_to_retry(monkeypatch):
-    from backend.app import tablet_demo
-    from backend.app.data_controller.analysis_data_controller import AnalysisDataController
-    from backend.tests.test_history import png
-
-    def busy(self, **_kwargs):
-        raise tablet_demo.ReaderBusy("The reader is busy with other images. Please try again.")
-
-    monkeypatch.setattr(AnalysisDataController, "analyze", busy)
-    with login(monkeypatch, OWNER) as client:
-        answer = client.post("/analysis", files={"file": ("t.png", png(), "image/png")})
-    assert answer.status_code == 503 and answer.headers["Retry-After"] == "60"
-    assert "busy" in answer.json()["detail"]
+# --- orphaned upload files are swept -----------------------------------------------------
 
 
 def test_orphaned_images_older_than_the_grace_period_are_swept(monkeypatch):

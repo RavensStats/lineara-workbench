@@ -195,6 +195,12 @@ class GlyphIndex:
 def _load_embeddings(path: Path) -> dict | None:
     if not path.is_file():
         return None
+    from backend.app.model_integrity import ModelIntegrityError, verify
+
+    try:
+        verify(path)
+    except ModelIntegrityError:
+        return None  # the glyph pane works without similarity vectors; refused, never loaded
     with np.load(path, allow_pickle=False) as data:
         return {key: data[key] for key in data.files}
 
@@ -227,7 +233,10 @@ def get_index() -> GlyphIndex:
 def _classifier(path: str, modified_ns: int):
     from ultralytics import YOLO
 
-    return YOLO(path)
+    from backend.app.model_integrity import harden_ultralytics, verify
+
+    harden_ultralytics()
+    return YOLO(str(verify(Path(path))))
 
 
 def embed_crop(data: bytes) -> np.ndarray:
@@ -241,10 +250,7 @@ def embed_crop(data: bytes) -> np.ndarray:
     weights = tablet_demo.CLASSIFIER_WEIGHTS
     if not weights.is_file():
         raise FileNotFoundError(str(weights))
-    with tablet_demo.INFERENCE_LOCK:
-        import torch
-
-        torch.set_num_threads(tablet_demo.INFERENCE_THREADS)
+    with tablet_demo.inference_slot():
         vector = glyphembed.embed_inks(
             _classifier(str(weights.resolve()), weights.stat().st_mtime_ns), [ink]
         )[0]

@@ -252,8 +252,8 @@ def export_release(
             404, f"This tablet's drawing is not on this server. {corpus.DOWNLOAD_HINT}"
         )
     body = {
-        "svg": lambda: edition_export.to_svg(release, path),
-        "png": lambda: edition_export.to_png(release, path),
+        "svg": lambda: edition_export.rendered("svg", release, path),
+        "png": lambda: edition_export.rendered("png", release, path),
         "csv": lambda: edition_export.to_csv(release),
         "json": lambda: edition_export.to_json(release),
         "xml": lambda: edition_export.to_tei(release),
@@ -279,10 +279,17 @@ def _voting(editions: EditionDataController, user) -> Voting:
     return Voting(allowed=True)
 
 
-def _editions(slug: str, editions: EditionDataController, user) -> TabletEditions:
-    rows = editions.tablet_releases(slug)
-    counts = editions.vote_counts(slug)
-    override = editions.current_override(slug)
+def _editions(
+    slug: str, editions: EditionDataController, user, state: dict | None = None
+) -> TabletEditions:
+    """The tablet's released editions and which is accepted. `state` is the tablet's entry of
+    `editions.released_state()` when the caller loaded every tablet at once (anonymous only)."""
+    if state is not None:
+        rows, counts, override = state["releases"], state["counts"], state["override"]
+    else:
+        rows = editions.tablet_releases(slug)
+        counts = editions.vote_counts(slug)
+        override = editions.current_override(slug)
     visible = {row["id"] for row in rows}
     if override and override["release_id"] not in visible:
         override = None  # its edition was made private since
@@ -312,15 +319,23 @@ def _editions(slug: str, editions: EditionDataController, user) -> TabletEdition
     )
 
 
+def accepted_releases(editions: EditionDataController) -> dict[str, dict]:
+    """Each released tablet's accepted release row, by slug (tablets with none accepted are left
+    out). Reads every tablet's releases, votes and override in one go."""
+    out = {}
+    for slug, state in editions.released_state().items():
+        accepted = _editions(slug, editions, None, state).accepted_release_id
+        row = next((row for row in state["releases"] if row["id"] == accepted), None)
+        if row is not None:
+            out[slug] = row
+    return out
+
+
 def accepted_copies(editions: EditionDataController) -> list[dict]:
     """Each tablet's accepted release, shaped like the training export's copies (one clean version
     per tablet instead of every copy): for GET /admin/export/corrections?accepted_only=true."""
     out = []
-    for slug in editions.released_tablets():
-        accepted = _editions(slug, editions, None).accepted_release_id
-        row = editions.release(accepted) if accepted else None
-        if row is None:
-            continue
+    for slug, row in accepted_releases(editions).items():
         boxes = [
             {
                 "id": box["id"],

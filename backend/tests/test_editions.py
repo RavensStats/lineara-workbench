@@ -102,6 +102,16 @@ class FakeEditions:
             if self.box_sets.sets[r["set_id"]].get("everyone", "none") != "none"
         ]
 
+    def released_state(self):
+        return {
+            slug: {
+                "releases": self.tablet_releases(slug),
+                "counts": self.vote_counts(slug),
+                "override": self.current_override(slug),
+            }
+            for slug in self.released_tablets()
+        }
+
     def vote_counts(self, slug):
         counts = {}
         for (tablet, user), release in self.votes.items():

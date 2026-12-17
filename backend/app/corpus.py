@@ -86,8 +86,9 @@ def scholar_signs(index: glyph_index.GlyphIndex, slug: str) -> list[DetectedSign
     ]
 
 
-class ReaderBusy(Exception):
-    """The reader is reading another tablet; reading is one at a time."""
+# The reader is reading another tablet or serving another request; reading is one at a time.
+# The same class as the shared inference lock's, so every route that maps one maps both to 503.
+ReaderBusy = tablet_demo.ReaderBusy
 
 
 _MODEL_LOCK = Lock()
@@ -125,10 +126,7 @@ def model_signs(slug: str, path: Path) -> list[DetectedSign]:
 
 
 def _read_tablet(slug: str, path: Path) -> list[DetectedSign]:
-    try:
-        read = tablet_demo.predictions_for(tablet_demo.read_image(path), tablet=slug)
-    except tablet_demo.ReaderBusy as error:  # an upload is being read
-        raise ReaderBusy(str(error)) from error
+    read = tablet_demo.predictions_for(tablet_demo.read_image(path), tablet=slug)
     if not read["trained"]:
         raise ReaderMissing(
             "The Linear A sign reader is not installed (python scripts/fetch_models.py)."

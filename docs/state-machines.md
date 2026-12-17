@@ -130,10 +130,8 @@ nobody can add to it (422) until the delete is undone.
 
 ## The reader and uploaded images
 
-* Every reading waits at most `tablet_demo.READER_WAIT_SECONDS` (60 s; a tablet takes ~20 s) for
-  the one before it, then gives up with `ReaderBusy`: an upload answers 503 with `Retry-After`,
-  a corpus tablet answers its usual "reader is busy" 503. Corpus tablets still refuse at once
-  when another tablet is being read, and sketches wait 5 s.
+* A reading waits at most `tablet_demo.INFERENCE_WAIT_SECONDS` for the reader, then gives up
+  with `ReaderBusy` (503 with `Retry-After`), so a burst cannot hold every worker thread.
 * An upload writes its image file before the analysis rows commit. If the server stops in
   between, the file has nothing pointing to it. `scripts/sweep_orphan_images.py` deletes image
   files that no `analysis_image` row names and that are older than an hour (so an upload in

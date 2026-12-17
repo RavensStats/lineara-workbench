@@ -244,8 +244,8 @@ def stage(monkeypatch, corpus_index):  # noqa: F811
     monkeypatch.setattr(corpus_download, "start", lambda: False)  # never download in a test
     # Public, auth-free and slow (the reader on a demo tablet; a 600k-round password hash):
     # stubbed so the table does not depend on the model files or the machine's speed.
-    monkeypatch.setattr(tablet_demo_routes, "annotate_ht13", lambda confidence: b"png")
-    monkeypatch.setattr(tablet_demo_routes, "ht13_predictions", lambda confidence: {})
+    monkeypatch.setattr(tablet_demo_routes, "demo_png", lambda confidence: b"png")
+    monkeypatch.setattr(tablet_demo_routes, "demo_predictions", lambda confidence: {})
     monkeypatch.setattr(user_data_controller, "hash_password", lambda password: "stub")
 
     setup = client_for("owner").__enter__()
