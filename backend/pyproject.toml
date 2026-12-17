@@ -7,7 +7,7 @@ dependencies = [
     "fastapi>=0.115,<1.0",
     "uvicorn[standard]>=0.30,<1.0",
     "email-validator>=2.2,<3.0",
-    "mysql-connector-python>=9.0,<10.0",
+    "mysql-connector-python>=26.10.0,<27.0",
     "ultralytics>=8.4,<9.0",
     "python-multipart>=0.0.32",
     # The sign reader imports fraction-solver's `la` package, which needs SciPy.
