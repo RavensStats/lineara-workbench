@@ -205,13 +205,26 @@ def test_the_zip_streams_from_a_temporary_file_that_is_then_removed(monkeypatch,
 def test_the_export_query_marks_and_filters_untrusted_owners(monkeypatch):
     from backend.app.training_export import ExportDataController
 
-    monkeypatch.setenv("SIGN_REVIEWERS", "listed")
+    monkeypatch.setenv("SIGN_REVIEWERS", "listed@ase3.com, 30, stranger")
     rows = [
-        {"id": 1, "is_admin": 1, "is_reviewer": 0, "owner_username": "boss"},
-        {"id": 2, "is_admin": 0, "is_reviewer": 0, "owner_username": "listed"},
-        {"id": 3, "is_admin": 0, "is_reviewer": 0, "owner_username": "stranger"},
+        {"id": 1, "owner_id": 10, "is_admin": 1, "is_reviewer": 0, "owner_email": "b@ase3.com"},
+        {
+            "id": 2,
+            "owner_id": 20,
+            "is_admin": 0,
+            "is_reviewer": 0,
+            "owner_email": "listed@ase3.com",
+        },
+        {"id": 4, "owner_id": 30, "is_admin": 0, "is_reviewer": 0, "owner_email": "i@ase3.com"},
+        {
+            "id": 3,
+            "owner_id": 40,
+            "is_admin": 0,
+            "is_reviewer": 0,
+            "owner_email": "stranger@ase3.com",
+        },
     ]
-    for everyone, expected in ((False, [1, 2]), (True, [1, 2, 3])):
+    for everyone, expected in ((False, [1, 2, 4]), (True, [1, 2, 4, 3])):
         connection = MagicMock()
         connection.cursor.return_value.fetchall.side_effect = [[dict(r) for r in rows], []]
         monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)

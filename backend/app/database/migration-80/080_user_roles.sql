@@ -1,5 +1,6 @@
 -- Additive, rerunnable migration. Select the application database before running.
--- Adds the admin and reviewer roles (#80) and makes the seeded dev account both.
+-- Adds the admin and reviewer roles (#80) and makes the seeded dev account both (only while it
+-- still has the development password, so a later account named dev never gets the roles).
 -- MySQL has no ADD COLUMN IF NOT EXISTS, so each column is added only when missing.
 
 SET @add_admin = IF(
@@ -20,4 +21,6 @@ PREPARE statement FROM @add_reviewer;
 EXECUTE statement;
 DEALLOCATE PREPARE statement;
 
-UPDATE `user` SET is_admin = TRUE, is_reviewer = TRUE WHERE username = 'dev';
+UPDATE `user` SET is_admin = TRUE, is_reviewer = TRUE
+WHERE username = 'dev'
+  AND password = 'pbkdf2_sha256$600000$c131c210dfbcd7f1103c170d34f25f56$200b07591435d567598aecf533471cd64e06fefa58c8c1332b56822a8c740c6c';

@@ -26,7 +26,7 @@ from backend.app.model.invite import (
     InviteDecision,
     InviteLink,
 )
-from backend.app.model.user import AdminUser, AdminUserPage, RoleUpdate
+from backend.app.model.user import AdminUser, AdminUserPage, PasswordResetLink, RoleUpdate
 from backend.app.routes.edition_routes import (
     Editions,
 )  # accepted editions for the export (workbench)
@@ -50,7 +50,7 @@ def admin_user(row: dict) -> AdminUser:
         email=row["email"],
         admin=bool(row["is_admin"]),
         reviewer=bool(row["is_reviewer"]),
-        reviewer_from_env=reviewer_from_env(row["username"]),
+        reviewer_from_env=reviewer_from_env(row["id"], row["email"]),
     )
 
 
@@ -89,6 +89,33 @@ def set_roles(
     if row is None:
         raise HTTPException(404, "User not found.")
     return admin_user(row)
+
+
+@router.post(
+    "/users/{user_id}/password-reset",
+    response_model=PasswordResetLink,
+    status_code=201,
+    responses={**DENIED, 404: {"model": ApiError}},
+)
+def create_password_reset(
+    user_id: Identifier, admin: AdminWrite, controller: UserController
+) -> PasswordResetLink:
+    """A one-time link for this account to set a new password, valid for 24 hours (shown once:
+    only the token's hash is kept). It replaces an unused earlier link. Give it to the person
+    over a channel you trust; using it ends all of the account's sessions."""
+    token, digest = invites.new_token()
+    try:
+        expires = controller.create_password_reset(
+            user_id, admin.id, digest, datetime.now(timezone.utc).replace(tzinfo=None)
+        )
+    except DatabaseError as error:
+        raise HTTPException(503, "User storage is unavailable.") from error
+    if expires is None:
+        raise HTTPException(404, "User not found.")
+    base = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    return PasswordResetLink(
+        link=f"{base}/reset-password?token={token}", expires_at=expires.replace(tzinfo=timezone.utc)
+    )
 
 
 # Training export (#87): every corrected copy, plus #73's approved label corrections.
