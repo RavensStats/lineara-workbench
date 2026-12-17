@@ -297,7 +297,7 @@ onMounted(async () => {
           </button>
         </div>
       </section>
-      <p v-if="ERROR" role="alert" class="mt-6 text-conf-low">{{ ERROR }}</p>
+      <p v-if="ERROR" role="alert" class="mt-6 text-worse">{{ ERROR }}</p>
       <p v-if="LOADING" role="status" class="mt-6">Loading users…</p>
       <p v-else-if="!ERROR && !USERS.length" class="mt-8 rounded-2xl bg-card p-6">
         No users found.

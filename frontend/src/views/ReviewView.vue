@@ -192,7 +192,7 @@ onMounted(() => {
       </div>
 
       <p v-if="NOTICE" role="status" class="mt-6 rounded-lg bg-accent/10 p-3">{{ NOTICE }}</p>
-      <p v-if="ERROR" role="alert" class="mt-6 text-conf-low">{{ ERROR }}</p>
+      <p v-if="ERROR" role="alert" class="mt-6 text-worse">{{ ERROR }}</p>
       <p v-if="LOADING" role="status" class="mt-6">Loading corrections…</p>
       <p v-else-if="!ERROR && !GROUPS.length" class="mt-8 rounded-2xl bg-card p-6">Nothing here.</p>
 
@@ -242,7 +242,7 @@ onMounted(() => {
                   <time :datetime="item.created_at">{{ date(item.created_at) }}</time> ·
                   {{ item.model_version }}
                 </p>
-                <p v-if="ITEM_ERRORS[item.id]" role="alert" class="mt-1 text-sm text-conf-low">
+                <p v-if="ITEM_ERRORS[item.id]" role="alert" class="mt-1 text-sm text-worse">
                   {{ ITEM_ERRORS[item.id] }}
                 </p>
               </div>

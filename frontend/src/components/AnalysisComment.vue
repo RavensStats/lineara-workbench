@@ -107,7 +107,7 @@ watch(() => props.analysisId, loadComments, { immediate: true })
     <p
       v-if="error"
       role="alert"
-      class="mt-4 rounded-lg border border-red-800/30 bg-red-50 p-3 text-sm text-red-900"
+      class="mt-4 rounded-lg border border-red-800/30 bg-red-50 p-3 text-sm text-worse"
     >
       {{ error }}
     </p>

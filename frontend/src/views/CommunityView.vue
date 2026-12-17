@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
       class="mt-6"
       :label="waitingForSearch ? 'Searching discussions…' : 'Loading discussions…'"
     />
-    <p v-if="error" role="alert" class="mt-6 text-conf-low">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-6 text-worse">{{ error }}</p>
     <RouterLink
       v-if="error && loginNeeded"
       :to="{ path: '/login', query: { redirect: route.fullPath } }"

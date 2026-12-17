@@ -8,6 +8,8 @@
   --color-card: #e9d289;
   --color-ink: #4d2a00;
   --color-accent: #cc6f00;
+  /* Accent behind white text (badges, Save): #cc6f00 gives only 3.6:1 with white; this gives >= 4.5:1. */
+  --color-accent-strong: #9a4f00;
 
   /* Tablet confidence scores */
   --color-confidence-high: #15803d;
