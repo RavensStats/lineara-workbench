@@ -48,6 +48,14 @@ def _decoded(row: dict) -> dict:
     return row
 
 
+def contributor_names(stored: list, names: dict[int, str]) -> list[str]:
+    """Stored contributors (user ids, or usernames in older releases) as sorted usernames."""
+    shown = {
+        names.get(item, "former member") if isinstance(item, int) else str(item) for item in stored
+    }
+    return sorted(shown, key=str.casefold)
+
+
 class EditionDataController(DataController):
     # Releases.
 
@@ -114,27 +122,56 @@ class EditionDataController(DataController):
 
     def release(self, release_id: int) -> dict | None:
         rows = self._rows(f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE r.id = %s", (release_id,))
-        return _decoded(rows[0]) if rows else None
+        return self._named([_decoded(rows[0])])[0] if rows else None
 
     def releases_of(self, set_id: int) -> list[dict]:
-        return [
-            _decoded(row)
-            for row in self._rows(
-                f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE r.set_id = %s ORDER BY r.number DESC",
-                (set_id,),
-            )
-        ]
+        return self._named(
+            [
+                _decoded(row)
+                for row in self._rows(
+                    f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE r.set_id = %s ORDER BY r.number DESC",
+                    (set_id,),
+                )
+            ]
+        )
 
     def tablet_releases(self, slug: str) -> list[dict]:
         """Releases of the tablet's editions that are open to everyone, oldest first."""
-        return [
-            _decoded(row)
+        return self._named(
+            [
+                _decoded(row)
+                for row in self._rows(
+                    f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE r.tablet_slug = %s "
+                    "AND s.everyone <> 'none' ORDER BY r.created_at, r.id",
+                    (slug,),
+                )
+            ]
+        )
+
+    def _named(self, rows: list[dict]) -> list[dict]:
+        """Contributors as usernames. Releases store user ids, resolved here when read, so a deleted
+        account shows as its pseudonym (former-member-<id>); releases from before that stored
+        usernames, which are shown as they are."""
+        ids = sorted(
+            {
+                item
+                for row in rows
+                for item in row.get("contributors") or []
+                if isinstance(item, int)
+            }
+        )
+        if not ids:
+            return rows
+        names = {
+            row["id"]: row["username"]
             for row in self._rows(
-                f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE r.tablet_slug = %s AND s.everyone <> 'none' "
-                "ORDER BY r.created_at, r.id",
-                (slug,),
+                f"SELECT id, username FROM `user` WHERE id IN ({', '.join(['%s'] * len(ids))})",
+                tuple(ids),
             )
-        ]
+        }
+        for row in rows:
+            row["contributors"] = contributor_names(row.get("contributors") or [], names)
+        return rows
 
     def released_tablets(self) -> list[str]:
         """Tablets with a release of an edition open to everyone."""
@@ -146,6 +183,51 @@ class EditionDataController(DataController):
                 (),
             )
         ]
+
+    def released_state(self) -> dict[str, dict]:
+        """For every tablet with a release open to everyone, everything `_editions` reads for
+        anonymous visitors: {slug: {"releases": [...] oldest first, "counts": {release id: (votes,
+        reviewers)}, "override": row or None}}. Three queries on one connection, so a search over
+        every accepted edition does not open connections per tablet."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE s.everyone <> 'none' "
+                    "ORDER BY r.tablet_slug, r.created_at, r.id"
+                )
+                releases = [_decoded(row) for row in cursor.fetchall()]
+                cursor.execute(
+                    "SELECT v.tablet_slug, v.release_id, COUNT(*) AS votes, "
+                    "COALESCE(SUM(u.is_reviewer), 0) AS reviewers "
+                    "FROM edition_vote v JOIN `user` u ON u.id = v.user_id "
+                    "WHERE u.can_vote GROUP BY v.tablet_slug, v.release_id"
+                )
+                votes = cursor.fetchall()
+                cursor.execute(
+                    "SELECT o.tablet_slug, o.release_id, u.username AS admin, o.comment, o.created_at "
+                    "FROM edition_override o LEFT JOIN `user` u ON u.id = o.admin_id "
+                    "WHERE o.cleared_at IS NULL ORDER BY o.created_at, o.id"
+                )
+                overrides = cursor.fetchall()
+            finally:
+                cursor.close()
+        state: dict[str, dict] = {}
+        for row in releases:
+            state.setdefault(row["tablet_slug"], {"releases": [], "counts": {}, "override": None})[
+                "releases"
+            ].append(row)
+        for row in votes:
+            if row["tablet_slug"] in state:
+                state[row["tablet_slug"]]["counts"][row["release_id"]] = (
+                    int(row["votes"]),
+                    int(row["reviewers"]),
+                )
+        for row in overrides:  # oldest first, so the newest live override is kept
+            slug = row.pop("tablet_slug")
+            if slug in state:
+                state[slug]["override"] = row
+        return state
 
     # Votes. Only accounts that may vote are counted; their votes are kept while they may not.
 

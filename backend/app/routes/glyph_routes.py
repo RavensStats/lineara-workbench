@@ -21,9 +21,10 @@ from fastapi import (
 from mysql.connector import Error as DatabaseError
 from PIL import Image, ImageDraw
 
-from backend.app import glyph_index, reading, sketch_search
-from backend.app.rate_limit import SKETCHES
-from backend.app.auth import AuthenticatedWrite
+from backend.app import glyph_index, reading, sketch_search, tablet_demo
+from backend.app.rate_limit import ANNOTATIONS, ANNOTATIONS_DAILY, SKETCHES, check_all, record_all
+from backend.app.auth import AuthenticatedWrite, is_admin
+from backend.app.community_access import CommunityReader
 from backend.app.data_controller.correction_data_controller import (
     catalogue,
     catalogue_spelling,
@@ -159,7 +160,14 @@ def _framed(image: Image.Image) -> bytes:
 
 def _drawn_preview(occurrence: glyph_index.Occurrence) -> bytes | None:
     """The occurrence's own drawing if its crop is downloaded, else its box cut from the tracing."""
-    crop = reading.sign_image(occurrence.slug, occurrence.position) if occurrence.has_crop else None
+    try:
+        crop = (
+            reading.sign_image(occurrence.slug, occurrence.position)
+            if occurrence.has_crop
+            else None
+        )
+    except ValueError:  # the tablet's document is not downloaded: use its tracing, if any
+        crop = None
     if crop is not None:
         with Image.open(crop) as source:
             return _framed(_on_white(source))
@@ -305,7 +313,7 @@ def sketch(
     except glyphembed.BadCrop as error:
         raise HTTPException(422, str(error)) from error
     except sketch_search.SketchBusy as error:
-        raise HTTPException(503, str(error)) from error
+        raise HTTPException(503, str(error), headers={"Retry-After": "5"}) from error
     except (FileNotFoundError, RuntimeError) as error:
         raise HTTPException(503, "The sign reader is unavailable.") from error
     named = {sign_key(entry.sign): entry for entry in catalogue()}
@@ -361,6 +369,8 @@ def occurrences_for_crop(
             reference = glyph_index.embed_crop(data)
         except glyphembed.BadCrop as error:
             raise HTTPException(422, str(error)) from error
+        except tablet_demo.ReaderBusy as error:
+            raise HTTPException(503, str(error), headers={"Retry-After": "5"}) from error
         except (FileNotFoundError, RuntimeError) as error:
             raise HTTPException(503, "The sign reader is unavailable.") from error
     return _page(index, sign, limit, offset, reference)
@@ -369,12 +379,13 @@ def occurrences_for_crop(
 @router.get(
     "/glyphs/{sign}/annotations",
     response_model=AnnotationPage,
-    responses={503: {"model": ApiError}},
+    responses={401: {"model": ApiError}, 503: {"model": ApiError}},
 )
 def annotations(
     sign: Annotated[str, SIGN_PATH],
     controller: GlyphController,
     response: Response,
+    _reader: CommunityReader,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     before: Annotated[int | None, Query(ge=1, le=2**64 - 1)] = None,
 ):
@@ -397,6 +408,7 @@ def annotations(
         401: {"model": ApiError},
         403: {"model": ApiError},
         422: {"model": ApiError},
+        429: {"model": ApiError},
     },
 )
 def create_annotation(
@@ -407,6 +419,8 @@ def create_annotation(
     controller: GlyphController,
 ):
     """One comment, saved against every listed occurrence. Each must really be this sign."""
+    limits = (ANNOTATIONS, ANNOTATIONS_DAILY)
+    check_all(limits, f"user:{user.id}", "You are commenting very fast. Please wait a little.")
     wrong = [
         f"{t.tablet}#{t.position}"
         for t in payload.targets
@@ -415,7 +429,7 @@ def create_annotation(
     if wrong:
         raise HTTPException(422, f"Not occurrences of {sign}: {', '.join(wrong[:5])}")
     try:
-        return controller.create_annotation(
+        created = controller.create_annotation(
             user.id,
             sign,
             payload.body,
@@ -424,6 +438,8 @@ def create_annotation(
         )
     except DatabaseError as error:
         raise HTTPException(503, "The comment could not be saved. Please try again.") from error
+    record_all(limits, f"user:{user.id}")
+    return created
 
 
 @router.delete(
@@ -440,9 +456,13 @@ def delete_annotation(
     annotation_id: Annotated[int, Path(gt=0, le=2**64 - 1)],
     user: AuthenticatedWrite,
     controller: GlyphController,
+    reason: Annotated[str | None, Query(max_length=500)] = None,
 ):
+    """Delete your comment; an admin may remove anyone's (kept out of sight, with a record)."""
     try:
         deleted = controller.delete_annotation(annotation_id, user.id)
+        if not deleted and is_admin(user):
+            deleted = controller.remove_annotation(annotation_id, user.id, reason)
     except DatabaseError as error:
         raise HTTPException(503, "The comment could not be deleted. Please try again.") from error
     if not deleted:
@@ -461,7 +481,11 @@ def tablet_thumbnail(
     position: Annotated[int | None, Query(ge=0, le=1_000_000)] = None,
     width: Annotated[int, Query(ge=64, le=MAX_THUMBNAIL)] = 480,
 ) -> Response:
-    """The tablet drawing, downscaled, with one sign's box outlined when `position` has a known box."""
+    """The tablet drawing, downscaled, with one sign's box outlined when `position` has a known box.
+
+    `width` is rounded up to the next of 120, 240, 480 or 960 pixels, so every request is one
+    of a few cached renderings."""
+    width = thumbnail_width(width)
     path = glyph_index.tracing_path(slug)
     if path is None:
         raise HTTPException(404, "This tablet's drawing is not cached.")
@@ -475,7 +499,15 @@ def tablet_thumbnail(
     )
 
 
-@lru_cache(maxsize=128)
+THUMBNAIL_WIDTHS = (120, 240, 480, MAX_THUMBNAIL)
+
+
+def thumbnail_width(width: int) -> int:
+    """The smallest rendered width at least `width` (the largest for anything above it)."""
+    return next((size for size in THUMBNAIL_WIDTHS if size >= width), MAX_THUMBNAIL)
+
+
+@lru_cache(maxsize=256)
 def _thumbnail(path: str, _modified_ns: int, width: int, box) -> bytes:
     with Image.open(path) as source:
         image = source.convert("RGBA")

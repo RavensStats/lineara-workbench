@@ -439,7 +439,7 @@ class Comparer:
     def load(cls, path: Path, device: str = "cpu", **kw) -> Comparer:
         import torch
 
-        ck = torch.load(path, map_location="cpu", weights_only=False)
+        ck = load_checkpoint(path)
         meta = ck["meta"]
         net = make_net(meta["backbone"], meta["dim"], pretrained=False)
         net.load_state_dict(ck["state"])
@@ -447,6 +447,24 @@ class Comparer:
         return cls(
             net, RefBank(np.array(b["signs"]), b["vectors"], b["is_font"]), meta, device, **kw
         )
+
+
+def numpy_globals() -> list:
+    """The numpy classes a saved comparer's bank needs to unpickle: arrays and their dtypes."""
+    from numpy._core.multiarray import _reconstruct
+
+    dtypes = [type(np.dtype(code)) for code in "?bBhHiIlLqQefdgFDGUS"]
+    return [np.ndarray, np.dtype, _reconstruct, *dtypes]
+
+
+def load_checkpoint(path: Path) -> dict:
+    """A saved comparer, loaded with `weights_only=True`: tensors, plain containers and the numpy
+    arrays of its reference bank are allowed; any other object in the file is refused, so a
+    replaced file cannot run code."""
+    import torch
+
+    with torch.serialization.safe_globals(numpy_globals()):
+        return torch.load(path, map_location="cpu", weights_only=True)
 
 
 def build_bank(

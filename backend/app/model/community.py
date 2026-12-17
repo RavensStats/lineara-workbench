@@ -28,6 +28,9 @@ class DiscussionCreate(BaseModel):
     analysis_id: PositiveId
     title: Title
     sign_id: Annotated[int, Field(ge=0, le=2**63 - 1)] | None = None
+    # The uploader's explicit choice: show the uploaded image (or the symbol's crop) to visitors
+    # who are not logged in. Off unless chosen; logged-in users can always see it.
+    image_public: bool = False
 
 
 class DiscussionSummary(BaseModel):
@@ -41,6 +44,7 @@ class DiscussionSummary(BaseModel):
     symbol_name: str | None = None
     tablet_filename: str = ""
     score: int = 0
+    image_public: bool = False  # the image is shown to visitors, not only to logged-in users
 
 
 class VoteSet(BaseModel):
@@ -73,8 +77,12 @@ class CommunityCommentCreate(BaseModel):
 class DiscussionComment(BaseModel):
     id: int
     discussion_id: int
-    author_id: int
-    author_username: str
+    author_id: int | None  # None once the comment is removed
+    author_username: str | None
     created_at: datetime
-    body: str
+    body: str  # "" once removed
     mentions: list[ResolvedMention] = Field(default_factory=list)
+    # Set when the comment was deleted by its author or removed by a moderator; the thread shows
+    # removed_text in its place.
+    removed: Literal["author", "moderator"] | None = None
+    removed_text: str | None = None

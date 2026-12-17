@@ -50,9 +50,9 @@ const fractionSigns = {
   ],
 }
 
-function api({ readingOk = true, fractions = fractionSigns } = {}) {
+function api({ readingOk = true, fractions = fractionSigns, status = 503 } = {}) {
   return vi.fn(async (url) => {
-    if (url.endsWith('/reading')) return readingOk ? { ok: true, json: async () => reading } : { ok: false, status: 503 }
+    if (url.endsWith('/reading')) return readingOk ? { ok: true, json: async () => reading } : { ok: false, status }
     if (url.endsWith('/fraction-signs')) return fractions ? { ok: true, json: async () => fractions } : { ok: false, status: 500 }
     throw new Error(`unexpected ${url}`)
   })
@@ -121,6 +121,12 @@ describe('Tablet reading', () => {
     await render()
     expect(wrapper.get('[role="alert"]').text()).toContain('could not be loaded')
     expect(wrapper.find('[data-testid="verdict"]').exists()).toBe(false)
+  })
+
+  it('says when the tablet is not in the downloaded corpus', async () => {
+    vi.stubGlobal('fetch', api({ readingOk: false, status: 404 }))
+    await render()
+    expect(wrapper.get('[role="alert"]').text()).toContain('not on this server yet')
   })
 
   it('links back to sign detection', async () => {

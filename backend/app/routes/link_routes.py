@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel
 
+from backend.app.community_access import CommunityReader
 from backend.app.data_controller.data_controller import DataController
 from backend.app.model.analysis import ApiError
 
@@ -31,6 +32,7 @@ class LinkDataController(DataController):
                     "SELECT d.id, d.title, u.username AS author, MAX(c.created_at) AS mentioned_at "
                     "FROM community_comment c JOIN community_discussion d ON d.id = c.discussion_id "
                     "JOIN `user` u ON u.id = d.author_id WHERE c.body LIKE %s "
+                    "AND c.removed_at IS NULL AND d.removed_at IS NULL "
                     "GROUP BY d.id, d.title, u.username ORDER BY mentioned_at DESC LIMIT %s",
                     (pattern, limit),
                 )
@@ -61,10 +63,10 @@ class LinkedDiscussions(BaseModel):
 @router.get(
     "/linked",
     response_model=LinkedDiscussions,
-    responses={422: {"model": ApiError}, 503: {"model": ApiError}},
+    responses={401: {"model": ApiError}, 422: {"model": ApiError}, 503: {"model": ApiError}},
 )
 def linked_discussions(
-    target: Annotated[str, Query(max_length=100)], links: Links
+    target: Annotated[str, Query(max_length=100)], links: Links, _reader: CommunityReader
 ) -> LinkedDiscussions:
     """The discussions that mention `target`: glyph:<tablet>:<position>, edition:<release id> or
     sign:<sign ID>, as written in mentions."""

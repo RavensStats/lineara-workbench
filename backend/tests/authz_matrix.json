@@ -35,6 +35,24 @@
   "shared_view": 204,
   "user": 403
  },
+ "DELETE /community/discussions/{discussion_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "DELETE /community/discussions/{discussion_id}/comments/{comment_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
  "DELETE /glyphs/annotations/{annotation_id}": {
   "admin": 503,
   "anonymous": 401,
@@ -52,6 +70,15 @@
   "shared_edit": 200,
   "shared_view": 200,
   "user": 200
+ },
+ "DELETE /users/me": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
  },
  "DELETE /users/me/comments/{comment_id}": {
   "admin": 503,
@@ -549,13 +576,13 @@
   "user": 200
  },
  "GET /tablets/{slug}/fraction-signs": {
-  "admin": 200,
-  "anonymous": 200,
-  "owner": 200,
-  "reviewer": 200,
-  "shared_edit": 200,
-  "shared_view": 200,
-  "user": 200
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
  },
  "GET /tablets/{slug}/glyph-activity": {
   "admin": 503,
@@ -576,13 +603,13 @@
   "user": 200
  },
  "GET /tablets/{slug}/reading": {
-  "admin": 200,
-  "anonymous": 200,
-  "owner": 200,
-  "reviewer": 200,
-  "shared_edit": 200,
-  "shared_view": 200,
-  "user": 200
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
  },
  "GET /tablets/{slug}/signs/{position}.png": {
   "admin": 404,

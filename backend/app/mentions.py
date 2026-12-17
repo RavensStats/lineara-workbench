@@ -11,6 +11,9 @@ MENTION_PATTERN = re.compile(
     r"@\[((?:\\[\\\]]|[^\]\\\r\n]){1,255})\]\((user:[0-9]{1,20}|symbol:[0-9]{1,20}:[0-9]{1,20}|sign:[A-Za-z0-9]{1,12}|glyph:[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,6}:[0-9]{1,7}|edition:[0-9]{1,20})\)"
 )
 MAX_MENTIONS = 20
+# People one comment may mention (each is notified); the rest of MAX_MENTIONS are symbols, signs,
+# glyphs and editions.
+MAX_USER_MENTIONS = 5
 
 
 class InvalidMention(ValueError):
@@ -39,6 +42,7 @@ class PublicSymbol:
     target: MentionTarget
     symbol: DetectedSign
     storage_key: str | None
+    image_public: bool = False  # its discussion's uploader chose to show the image to visitors
 
 
 def find_symbol(result: dict, sign_id: int) -> DetectedSign | None:
@@ -127,18 +131,20 @@ def public_symbols(cursor, analysis_ids: set[int]) -> dict[str, PublicSymbol]:
             "SELECT a.id, a.filename, a.result_json, i.storage_key FROM analysis a "
             "LEFT JOIN analysis_image i ON i.analysis_id = a.id "
             f"WHERE a.id IN ({placeholders}) AND EXISTS "
-            "(SELECT 1 FROM community_discussion d WHERE d.analysis_id = a.id)",
+            "(SELECT 1 FROM community_discussion d WHERE d.analysis_id = a.id AND d.removed_at IS NULL)",
             tuple(batch),
         )
         analyses = cursor.fetchall()
         cursor.execute(
-            "SELECT id, analysis_id, sign_id FROM community_discussion "
-            f"WHERE analysis_id IN ({placeholders})",
+            "SELECT id, analysis_id, sign_id, image_public FROM community_discussion "
+            f"WHERE analysis_id IN ({placeholders}) AND removed_at IS NULL",
             tuple(batch),
         )
         threads = {}
+        public = {}
         for row in cursor.fetchall():
             threads.setdefault(row["analysis_id"], {})[row["sign_id"]] = row["id"]
+            public.setdefault(row["analysis_id"], {})[row["sign_id"]] = bool(row["image_public"])
         for analysis in analyses:
             shared = threads.get(analysis["id"], {})
             for raw in json.loads(analysis["result_json"])["signs"]:
@@ -156,7 +162,13 @@ def public_symbols(cursor, analysis_ids: set[int]) -> dict[str, PublicSymbol]:
                     image_url=f"/api/community/symbols/{analysis['id']}/{symbol.id}/image",
                     discussion_id=shared.get(symbol.id),
                 )
-                symbols[key] = PublicSymbol(target, symbol, analysis["storage_key"])
+                shown = public.get(analysis["id"], {})
+                symbols[key] = PublicSymbol(
+                    target,
+                    symbol,
+                    analysis["storage_key"],
+                    shown.get(symbol.id, False) or shown.get(None, False),
+                )
     return symbols
 
 
@@ -295,6 +307,8 @@ def validate_mentions(cursor, body: str) -> list[ResolvedMention]:
     references = parse_mentions(body, strict=True)
     if len(references) > MAX_MENTIONS:
         raise InvalidMention(f"A comment can contain at most {MAX_MENTIONS} mentions.")
+    if len({ref.key for ref in references if ref.kind == "user"}) > MAX_USER_MENTIONS:
+        raise InvalidMention(f"A comment can mention at most {MAX_USER_MENTIONS} people.")
     mentions = resolve_mentions(cursor, [body])[0]
     if any(not mention.available for mention in mentions):
         raise InvalidMention(

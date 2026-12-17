@@ -4,6 +4,9 @@ import pytest
 # The app warms its models in a background thread at startup; tests start the
 # app many times and mock the models, so they skip it.
 os.environ.setdefault("PRELOAD_MODELS", "0")
+# Community pages are for members only unless COMMUNITY_VISIBILITY=public. Most tests read them
+# as a visitor to test other things; tests of the setting itself set it explicitly.
+os.environ.setdefault("COMMUNITY_VISIBILITY", "public")
 
 
 @pytest.fixture(autouse=True)
@@ -14,27 +17,12 @@ def private_tablet_storage(monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def fresh_rate_limits():
     """Rate limits (#98) are per process: start every test from zero."""
+    from backend.app import rate_limit
     from backend.app.invites import NOTIFIER
-    from backend.app.rate_limit import (
-        COMMENTS,
-        FAILED_LOGINS,
-        INVITE_CHECKS,
-        INVITE_REQUESTS_DAY,
-        INVITE_REQUESTS_HOUR,
-        REGISTRATIONS,
-        UPLOADS,
-    )
 
-    for limit in (
-        COMMENTS,
-        FAILED_LOGINS,
-        UPLOADS,
-        INVITE_REQUESTS_HOUR,
-        INVITE_REQUESTS_DAY,
-        INVITE_CHECKS,
-        REGISTRATIONS,
-    ):
-        limit.reset()
+    for limit in vars(rate_limit).values():
+        if isinstance(limit, rate_limit.RateLimit):
+            limit.reset()
     NOTIFIER.reset()
     from backend.app.rate_limit import (
         ACCOUNT_BACKOFF,
@@ -68,6 +56,24 @@ def notifications(monkeypatch):
     recorder = RecordedNotifications()
     monkeypatch.setattr(module, "SINK", recorder)
     return recorder
+
+
+@pytest.fixture(autouse=True)
+def unpinned_test_weights(monkeypatch):
+    """Tests load fake weight files; test_model_integrity.py turns the check back on."""
+    from backend.app import model_integrity
+
+    monkeypatch.setattr(model_integrity, "ENFORCE", False)
+
+
+@pytest.fixture(autouse=True)
+def fresh_demo_cache():
+    """The HT13 demo caches its answers per model; tests swap the model, so start empty."""
+    from backend.app import tablet_demo
+
+    tablet_demo.clear_demo_cache()
+    yield
+    tablet_demo.clear_demo_cache()
 
 
 class FrozenClock:

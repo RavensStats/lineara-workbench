@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from mysql.connector import IntegrityError
 
+from backend.app import moderation
 from backend.app.data_controller.data_controller import DataController
 from backend.app.image_storage import image_path
 from backend.app.model.analysis import Box
@@ -27,17 +28,24 @@ class DuplicateDiscussionTitle(ValueError):
     """A different discussion already uses this title."""
 
 
+class DiscussionRemoved(ValueError):
+    """The analysis (or symbol) had a discussion that was deleted or removed."""
+
+
 SUMMARY = (
     "d.id, d.analysis_id, d.author_id, u.username AS author_username, d.title, d.created_at, "
-    "d.sign_id, a.filename AS tablet_filename, a.result_json, "
+    "d.sign_id, d.image_public, a.filename AS tablet_filename, a.result_json, "
     "CAST(COALESCE((SELECT SUM(v.value) FROM community_vote v WHERE v.discussion_id = d.id), 0) "
     "AS SIGNED) AS score"
 )
 JOINS = " FROM community_discussion d JOIN `user` u ON u.id = d.author_id JOIN analysis a ON a.id = d.analysis_id "
+# Removed discussions (moderation.py) are never listed or served.
+LIVE = "d.removed_at IS NULL"
 
 
 def discussion_summary(row: dict) -> DiscussionSummary:
     values = dict(row)
+    values["image_public"] = bool(values.get("image_public"))
     result = json.loads(values.pop("result_json"))
     symbol = find_symbol(result, values["sign_id"]) if values["sign_id"] is not None else None
     return DiscussionSummary(**utc(values), symbol_name=symbol_name(symbol) if symbol else None)
@@ -74,6 +82,21 @@ def decode_discussion_cursor(
         raise ValueError("Invalid discussion cursor. Restart the search.") from error
 
 
+def removed_comment(row: dict) -> dict:
+    """A removed comment keeps its place in the thread, without its text or its author."""
+    reason = row.pop("removed_reason", None)
+    if reason is None:
+        return row
+    return {
+        **row,
+        "author_id": None,
+        "author_username": None,
+        "body": "",
+        "removed": reason,
+        "removed_text": moderation.placeholder(reason),
+    }
+
+
 def search_pattern(query: str) -> str:
     # A typed '%' or '_' is a literal character, not a SQL wildcard.
     return "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
@@ -81,8 +104,15 @@ def search_pattern(query: str) -> str:
 
 class CommunityDataController(DataController):
     def create_discussion(
-        self, user_id: int, analysis_id: int, title: str, sign_id: int | None = None
+        self,
+        user_id: int,
+        analysis_id: int,
+        title: str,
+        sign_id: int | None = None,
+        image_public: bool = False,
     ) -> tuple[DiscussionSummary, bool] | None:
+        """Start a discussion of the user's own analysis (or one symbol of it). The uploaded image
+        is shown to visitors only with `image_public`; otherwise only to logged-in users."""
         title = title.strip()
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
@@ -103,10 +133,14 @@ class CommunityDataController(DataController):
                 if sign_id is not None and symbol is None:
                     return None
                 cursor.execute(
-                    f"SELECT {SUMMARY}{JOINS}WHERE d.analysis_id = %s AND d.sign_id <=> %s",
+                    f"SELECT {SUMMARY}, d.removed_at{JOINS}WHERE d.analysis_id = %s AND d.sign_id <=> %s",
                     (analysis_id, sign_id),
                 )
                 existing = cursor.fetchone()
+                if existing and existing.pop("removed_at", None) is not None:
+                    raise DiscussionRemoved(
+                        "The discussion of this upload was deleted, so it cannot be shared again."
+                    )
                 if existing:
                     return discussion_summary(existing), False
                 cursor.execute(
@@ -120,9 +154,16 @@ class CommunityDataController(DataController):
                 created_at = datetime.now(timezone.utc)
                 try:
                     cursor.execute(
-                        "INSERT INTO community_discussion (analysis_id, sign_id, author_id, title, created_at) "
-                        "VALUES (%s, %s, %s, %s, %s)",
-                        (analysis_id, sign_id, user_id, title, created_at.replace(tzinfo=None)),
+                        "INSERT INTO community_discussion (analysis_id, sign_id, author_id, title, "
+                        "image_public, created_at) VALUES (%s, %s, %s, %s, %s, %s)",
+                        (
+                            analysis_id,
+                            sign_id,
+                            user_id,
+                            title,
+                            bool(image_public),
+                            created_at.replace(tzinfo=None),
+                        ),
                     )
                 except IntegrityError as error:
                     if error.errno == 1062 and "uq_discussion_title" in str(error):
@@ -145,6 +186,7 @@ class CommunityDataController(DataController):
             sign_id=sign_id,
             symbol_name=symbol_name(symbol) if symbol else None,
             tablet_filename=analysis["filename"],
+            image_public=bool(image_public),
         ), True
 
     def get_discussion_by_most_recent_date(
@@ -177,7 +219,7 @@ class CommunityDataController(DataController):
             if cursor is not None
             else None
         )
-        conditions = []
+        conditions = [LIVE]
         params = []
         if author_id is not None:
             conditions.append("d.author_id = %s")
@@ -189,14 +231,14 @@ class CommunityDataController(DataController):
             conditions.append(
                 "(a.filename LIKE %s ESCAPE '!' OR EXISTS ("
                 "SELECT 1 FROM community_discussion p WHERE p.analysis_id = d.analysis_id "
-                "AND p.sign_id IS NULL AND p.title LIKE %s ESCAPE '!'))"
+                "AND p.sign_id IS NULL AND p.removed_at IS NULL AND p.title LIKE %s ESCAPE '!'))"
             )
             params.extend([search_pattern(q), search_pattern(q)])
         if position:
             timestamp = position.created_at.astimezone(timezone.utc).replace(tzinfo=None)
             conditions.append("(d.created_at < %s OR (d.created_at = %s AND d.id < %s))")
             params.extend([timestamp, timestamp, position.id])
-        where = "WHERE " + " AND ".join(conditions) + " " if conditions else ""
+        where = "WHERE " + " AND ".join(conditions) + " "
         with self.connection() as connection:
             db_cursor = connection.cursor(dictionary=True)
             try:
@@ -216,7 +258,7 @@ class CommunityDataController(DataController):
                 if needed:
                     placeholders = ", ".join(["%s"] * len(needed))
                     db_cursor.execute(
-                        f"SELECT {SUMMARY}{JOINS}WHERE d.sign_id IS NULL "
+                        f"SELECT {SUMMARY}{JOINS}WHERE d.sign_id IS NULL AND {LIVE} "
                         f"AND d.analysis_id IN ({placeholders})",
                         tuple(needed),
                     )
@@ -234,13 +276,15 @@ class CommunityDataController(DataController):
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
-                cursor.execute(f"SELECT {SUMMARY}{JOINS}WHERE d.id = %s", (discussion_id,))
+                cursor.execute(
+                    f"SELECT {SUMMARY}{JOINS}WHERE d.id = %s AND {LIVE}", (discussion_id,)
+                )
                 row = cursor.fetchone()
                 if row is None:
                     return None
                 # Resolve the tree by analysis ID, even if the parent thread was shared later.
                 cursor.execute(
-                    f"SELECT {SUMMARY}{JOINS}WHERE d.analysis_id = %s ORDER BY d.id",
+                    f"SELECT {SUMMARY}{JOINS}WHERE d.analysis_id = %s AND {LIVE} ORDER BY d.id",
                     (row["analysis_id"],),
                 )
                 related = [discussion_summary(item) for item in cursor.fetchall()]
@@ -259,14 +303,16 @@ class CommunityDataController(DataController):
             image_url=f"/api/community/discussions/{discussion_id}/image",
         )
 
-    def get_image(self, discussion_id: int) -> tuple[str, str, Box | None] | None:
+    def get_image(self, discussion_id: int) -> tuple[str, str, Box | None, bool] | None:
+        """(storage key, format, the symbol's box or None, whether visitors may see it)."""
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT i.storage_key, a.format, d.sign_id, a.result_json FROM community_discussion d "
+                    "SELECT i.storage_key, a.format, d.sign_id, d.image_public, a.result_json "
+                    "FROM community_discussion d "
                     "JOIN analysis a ON a.id = d.analysis_id JOIN analysis_image i ON i.analysis_id = a.id "
-                    "WHERE d.id = %s",
+                    f"WHERE d.id = %s AND {LIVE}",
                     (discussion_id,),
                 )
                 row = cursor.fetchone()
@@ -280,24 +326,26 @@ class CommunityDataController(DataController):
             if symbol is None:
                 return None
             box = symbol.box
-        return row["storage_key"], row["format"], box
+        return row["storage_key"], row["format"], box, bool(row["image_public"])
 
     def list_comments(self, discussion_id: int) -> list[DiscussionComment] | None:
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT id FROM community_discussion WHERE id = %s", (discussion_id,)
+                    "SELECT id FROM community_discussion WHERE id = %s AND removed_at IS NULL",
+                    (discussion_id,),
                 )
                 if cursor.fetchone() is None:
                     return None
                 cursor.execute(
                     "SELECT c.id, c.discussion_id, c.author_id, u.username AS author_username, "
-                    "c.created_at, c.body FROM community_comment c JOIN `user` u ON u.id = c.author_id "
+                    "c.created_at, c.body, c.removed_reason FROM community_comment c "
+                    "JOIN `user` u ON u.id = c.author_id "
                     "WHERE c.discussion_id = %s ORDER BY c.created_at, c.id",
                     (discussion_id,),
                 )
-                rows = cursor.fetchall()
+                rows = [removed_comment(row) for row in cursor.fetchall()]
                 mentions = resolve_mentions(cursor, [row["body"] for row in rows])
             finally:
                 cursor.close()
@@ -308,7 +356,8 @@ class CommunityDataController(DataController):
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT id FROM community_discussion WHERE id = %s FOR SHARE", (discussion_id,)
+                    "SELECT id FROM community_discussion WHERE id = %s AND removed_at IS NULL FOR SHARE",
+                    (discussion_id,),
                 )
                 if cursor.fetchone() is None:
                     return None
@@ -339,7 +388,8 @@ class CommunityDataController(DataController):
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT id FROM community_discussion WHERE id = %s", (discussion_id,)
+                    "SELECT id FROM community_discussion WHERE id = %s AND removed_at IS NULL",
+                    (discussion_id,),
                 )
                 if cursor.fetchone() is None:
                     return None
@@ -352,7 +402,8 @@ class CommunityDataController(DataController):
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT id FROM community_discussion WHERE id = %s FOR SHARE", (discussion_id,)
+                    "SELECT id FROM community_discussion WHERE id = %s AND removed_at IS NULL FOR SHARE",
+                    (discussion_id,),
                 )
                 if cursor.fetchone() is None:
                     return None
@@ -389,3 +440,89 @@ class CommunityDataController(DataController):
         )
         mine = cursor.fetchone()
         return VoteState(score=score, my_vote=mine["value"] if mine else 0)
+
+    # Removal (moderation.py): the author, or an admin for anyone's.
+
+    def remove_discussion(
+        self, discussion_id: int, actor_id: int, as_admin: bool, reason: str | None = None
+    ) -> bool:
+        """Remove a discussion: it disappears from every list, and its image and comments are no
+        longer served. Its title is freed for others. False when it is missing, already removed,
+        or neither the actor's nor removable by them."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    "SELECT id, analysis_id, sign_id, author_id, title, created_at "
+                    "FROM community_discussion WHERE id = %s AND removed_at IS NULL FOR UPDATE",
+                    (discussion_id,),
+                )
+                row = cursor.fetchone()
+                by_author = row is not None and row["author_id"] == actor_id
+                if row is None or not (by_author or as_admin):
+                    return False
+                stamp = moderation.now()
+                cursor.execute(
+                    "UPDATE community_discussion SET removed_at = %s, removed_by = %s, removed_reason = %s, "
+                    "title = CONCAT('[removed ', id, ']') WHERE id = %s",
+                    (stamp, actor_id, "author" if by_author else "moderator", discussion_id),
+                )
+                moderation.record(
+                    cursor,
+                    actor_id=actor_id,
+                    by_author=by_author,
+                    content_type="discussion",
+                    content_id=discussion_id,
+                    target_user_id=row["author_id"],
+                    reason=reason,
+                    snapshot=row,
+                    stamp=stamp,
+                )
+                return True
+            finally:
+                cursor.close()
+
+    def remove_comment(
+        self,
+        discussion_id: int,
+        comment_id: int,
+        actor_id: int,
+        as_admin: bool,
+        reason: str | None = None,
+    ) -> bool:
+        """Remove a discussion comment: it stays in the thread as "Deleted by its author." or
+        "Removed by a moderator.", without its text or author. False as in remove_discussion."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    "SELECT c.id, c.author_id, c.body, c.created_at FROM community_comment c "
+                    "JOIN community_discussion d ON d.id = c.discussion_id "
+                    "WHERE c.id = %s AND c.discussion_id = %s AND c.removed_at IS NULL "
+                    "AND d.removed_at IS NULL FOR UPDATE",
+                    (comment_id, discussion_id),
+                )
+                row = cursor.fetchone()
+                by_author = row is not None and row["author_id"] == actor_id
+                if row is None or not (by_author or as_admin):
+                    return False
+                stamp = moderation.now()
+                cursor.execute(
+                    "UPDATE community_comment SET removed_at = %s, removed_by = %s, removed_reason = %s, "
+                    "body = '' WHERE id = %s",
+                    (stamp, actor_id, "author" if by_author else "moderator", comment_id),
+                )
+                moderation.record(
+                    cursor,
+                    actor_id=actor_id,
+                    by_author=by_author,
+                    content_type="community_comment",
+                    content_id=comment_id,
+                    target_user_id=row["author_id"],
+                    reason=reason,
+                    snapshot={**row, "discussion_id": discussion_id},
+                    stamp=stamp,
+                )
+                return True
+            finally:
+                cursor.close()
