@@ -135,20 +135,21 @@ const date = (value) =>
         </div>
         <p v-if="item.notes" class="text-sm text-ink/80">{{ item.notes }}</p>
         <div class="mt-1 flex flex-wrap gap-2 text-sm">
+          <!-- A vote can be withdrawn even without voting rights (it is not counted then). -->
+          <button
+            v-if="PAGE.my_vote === item.id"
+            type="button"
+            class="cursor-pointer rounded bg-bar px-3 py-0.5 font-semibold"
+            :disabled="BUSY"
+            aria-pressed="true"
+            data-testid="withdraw"
+            @click="withdraw"
+          >
+            You back this · withdraw
+          </button>
           <template v-if="PAGE.voting.allowed">
             <button
-              v-if="PAGE.my_vote === item.id"
-              type="button"
-              class="cursor-pointer rounded bg-bar px-3 py-0.5 font-semibold"
-              :disabled="BUSY"
-              aria-pressed="true"
-              data-testid="withdraw"
-              @click="withdraw"
-            >
-              You back this · withdraw
-            </button>
-            <button
-              v-else
+              v-if="PAGE.my_vote !== item.id"
               type="button"
               class="cursor-pointer rounded border border-ink/30 px-3 py-0.5 hover:bg-bar"
               :disabled="BUSY"

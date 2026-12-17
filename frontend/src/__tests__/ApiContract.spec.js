@@ -44,6 +44,8 @@ import useSiteConfig from '../composables/useSiteConfig.js?raw'
 import requestInviteForm from '../components/RequestInviteForm.vue?raw'
 import signupView from '../views/SignupView.vue?raw'
 import invitesPanel from '../components/admin/InvitesPanel.vue?raw'
+import changePasswordForm from '../components/ChangePasswordForm.vue?raw'
+import resetPasswordView from '../views/ResetPasswordView.vue?raw'
 
 // Every call the frontend makes: the snippet must still be in the source file,
 // and the endpoint must exist in the contract.
@@ -154,6 +156,11 @@ const CALLS = [
   { method: 'get', path: '/admin/invites', source: invitesPanel, snippet: '/api/admin/invites?status=${STATE.value}' },
   { method: 'post', path: '/admin/invites', source: invitesPanel, snippet: "'/api/admin/invites'" },
   { method: 'post', path: '/admin/invites/{invite_id}/revoke', source: invitesPanel, snippet: '/api/admin/invites/${invite.id}/revoke' },
+  // Sign-in hardening: password change, admin reset links and using one.
+  { method: 'post', path: '/users/me/password', source: changePasswordForm, snippet: "'/api/users/me/password'" },
+  { method: 'post', path: '/admin/users/{user_id}/password-reset', source: adminView, snippet: '/api/admin/users/${user.id}/password-reset' },
+  { method: 'post', path: '/users/password-reset/check', source: resetPasswordView, snippet: "'/api/users/password-reset/check'" },
+  { method: 'post', path: '/users/password-reset', source: resetPasswordView, snippet: "'/api/users/password-reset'" },
 ]
 
 function resolve(schema) {

@@ -17,7 +17,13 @@ from mysql.connector import Error as DatabaseError
 from backend.app import corpus, edition_export, glyph_index
 from backend.app.auth import Admin, AdminWrite, AuthenticatedWrite, CurrentUser
 from backend.app.data_controller.analysis_data_controller import describe_sign, read_signs
-from backend.app.data_controller.edition_data_controller import EditionDataController
+from backend.app.data_controller.edition_data_controller import (
+    AlreadySo,
+    EditionDataController,
+    NothingNewToRelease,
+    OverrideRace,
+    StaleEdition,
+)
 from backend.app.model.analysis import ApiError, DetectedSign
 from backend.app.model.box_set import Reading
 from backend.app.model.edition import (
@@ -44,6 +50,10 @@ Identifier = Annotated[int, Path(gt=0, le=2**64 - 1)]
 Slug = Annotated[str, Path(pattern=r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$", max_length=64)]
 ERRORS = {code: {"model": ApiError} for code in (401, 403, 404, 409, 422, 503)}
 UNAVAILABLE = "Editions are unavailable. Please try again."
+STALE_RELEASE = (
+    "The edition was saved by someone else since you opened it. Reload it, check the changes, "
+    "then release."
+)
 
 
 def get_edition_data_controller() -> EditionDataController:
@@ -117,40 +127,55 @@ def release_edition(
     controller: Controller,
     editions: Editions,
 ) -> Release:
-    """Release your edition as it is now: a numbered snapshot others can vote on and cite. Needs the
-    owner or manage level; only editions (merged copies) can be released."""
+    """Release your edition: a numbered snapshot others can vote on and cite. Needs the owner or
+    manage level; only editions (merged copies) can be released. `version` is the version you
+    reviewed: if someone saved since, the answer is 409 and nothing is released, so a release is
+    always what its releaser saw. Releasing a version that is already released is also a 409."""
     record = access(controller, set_id, user, "manage")
     if record.get("kind") != "edition" or not record.get("tablet_slug"):
         raise HTTPException(
             422, "Only an edition of a tablet can be released: merge versions into one first."
         )
-    copy = build(record)
-    if not copy.boxes:
+    if record.get("version") != request.version:
+        raise HTTPException(409, STALE_RELEASE)
+    if not build(record).boxes:
         raise HTTPException(422, "An edition with no boxes cannot be released.")
-    snapshot = {
-        "tablet": record["tablet_slug"],
-        "title": copy.title,
-        "notes": (request.notes or "").strip() or None,
-        "version": copy.version,
-        "width": copy.width,
-        "height": copy.height,
-        "boxes": [
-            {
-                "id": box.id,
-                "box": box.box.model_dump(),
-                "sign": box.sign,
-                "source": box.source.model_dump() if box.source else None,
-                "marks": box.marks.model_dump(),
-            }
-            for box in copy.boxes
-        ],
-        "merged_from": [item.model_dump() for item in copy.merged_from],
-        # User ids, named when read: a renamed or deleted account shows its current name.
-        "contributors": sorted(set(controller.contributor_ids(set_id)) | {record["owner_id"]}),
-    }
+
+    def snapshot_of() -> dict:
+        # Called by create_release while it holds the edition's row lock: no save can land
+        # between this read and the insert, so the snapshot is exactly `request.version`.
+        copy = build(controller.load(set_id) or record)
+        return {
+            "tablet": record["tablet_slug"],
+            "title": copy.title,
+            "notes": (request.notes or "").strip() or None,
+            "version": copy.version,
+            "width": copy.width,
+            "height": copy.height,
+            "boxes": [
+                {
+                    "id": box.id,
+                    "box": box.box.model_dump(),
+                    "sign": box.sign,
+                    "source": box.source.model_dump() if box.source else None,
+                    "marks": box.marks.model_dump(),
+                }
+                for box in copy.boxes
+            ],
+            "merged_from": [item.model_dump() for item in copy.merged_from],
+            # User ids, named when read: a renamed or deleted account shows its current name.
+            "contributors": sorted(set(controller.contributor_ids(set_id)) | {record["owner_id"]}),
+        }
+
     try:
-        release_id = editions.create_release(set_id, user.id, snapshot)
+        release_id = editions.create_release(set_id, user.id, request.version, snapshot_of)
         return _release(editions.release(release_id))
+    except StaleEdition as error:
+        raise HTTPException(409, STALE_RELEASE) from error
+    except NothingNewToRelease as error:
+        raise HTTPException(
+            409, "This version is already released. Save a change before releasing again."
+        ) from error
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
 
@@ -368,6 +393,8 @@ def vote(
 
 @router.delete("/tablets/{slug}/vote", response_model=TabletEditions, responses=ERRORS)
 def withdraw_vote(slug: Slug, user: AuthenticatedWrite, editions: Editions) -> TabletEditions:
+    """Withdraw your vote for this tablet. Allowed without voting rights too: a vote that is not
+    counted can still be taken back."""
     try:
         editions.unvote(slug, user.id)
         return _editions(slug, editions, user)
@@ -385,7 +412,12 @@ def override(
         releases = {row["id"]: row for row in editions.tablet_releases(slug)}
         if request.release_id not in releases:
             raise HTTPException(404, "No such release of this tablet is open to everyone.")
-        editions.set_override(slug, request.release_id, admin.id, request.comment)
+        try:
+            editions.set_override(slug, request.release_id, admin.id, request.comment)
+        except OverrideRace as error:
+            raise HTTPException(
+                409, "Another admin changed this tablet's override at the same time. Reload."
+            ) from error
         chosen = releases[request.release_id]
         notify(
             {row["owner_id"] for row in releases.values()},
@@ -446,8 +478,14 @@ def set_voting_rights(
     if user_id == admin.id:
         raise HTTPException(422, "You cannot change your own voting rights.")
     try:
-        if not editions.set_voting_rights(user_id, admin.id, request.can_vote, request.reason):
-            raise HTTPException(404, "User not found.")
+        try:
+            if not editions.set_voting_rights(user_id, admin.id, request.can_vote, request.reason):
+                raise HTTPException(404, "User not found.")
+        except AlreadySo as error:
+            raise HTTPException(
+                409,
+                f"This account's voting rights are already {'granted' if request.can_vote else 'removed'}.",
+            ) from error
         notify(
             [user_id],
             "voting_rights",

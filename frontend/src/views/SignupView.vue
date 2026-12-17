@@ -67,11 +67,17 @@ const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.va
         type="text"
         placeholder="Username"
         autocomplete="username"
-        maxlength="255"
-        pattern=".*\S.*"
+        minlength="3"
+        maxlength="64"
+        pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,63}"
+        aria-describedby="signup-username-hint"
         required
         class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 focus:outline-2 focus:outline-accent"
       />
+
+      <p id="signup-username-hint" class="text-sm text-ink/80">
+        3 to 64 letters, digits, dots, hyphens or underscores.
+      </p>
 
       <input
         v-model="email"

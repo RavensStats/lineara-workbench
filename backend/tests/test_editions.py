@@ -8,7 +8,10 @@ from fastapi.testclient import TestClient
 
 from backend.app.auth import COOKIE_NAME, csrf_token, token_hash
 from backend.app.data_controller.edition_data_controller import (
+    AlreadySo,
     EditionDataController,
+    NothingNewToRelease,
+    StaleEdition,
     contributor_names,
 )
 from backend.app.data_controller.user_data_controller import UserDataController
@@ -43,10 +46,15 @@ class FakeEditions:
             "owner_id": copy["owner_id"],
         }
 
-    def create_release(self, set_id, created_by, snapshot):
-        number = 1 + max(
-            (r["number"] for r in self.releases.values() if r["set_id"] == set_id), default=0
-        )
+    def create_release(self, set_id, created_by, version, snapshot_of):
+        if self.box_sets.sets[set_id]["version"] != version:
+            raise StaleEdition()
+        mine = [r for r in self.releases.values() if r["set_id"] == set_id]
+        latest = max(mine, key=lambda r: r["number"], default=None)
+        if latest is not None and latest["version"] == version:
+            raise NothingNewToRelease()
+        snapshot = snapshot_of()
+        number = 1 + (latest["number"] if latest else 0)
         release_id = len(self.releases) + 1
         self.releases[release_id] = {
             "id": release_id,
@@ -63,6 +71,7 @@ class FakeEditions:
             "contributors": snapshot["contributors"],
             "created_at": datetime(2026, 11, 25, 9, release_id),
         }
+        self.box_sets.released.add(set_id)
         if self.box_sets.sets[set_id].get("everyone", "none") == "none":
             self.box_sets.sets[set_id]["everyone"] = "view"
         return release_id
@@ -160,6 +169,8 @@ class FakeEditions:
     def set_voting_rights(self, user_id, admin_id, can_vote, reason):
         if user_id not in self.users:
             return False
+        if self.users[user_id]["can_vote"] == can_vote:
+            raise AlreadySo()
         self.users[user_id]["can_vote"] = can_vote
         self.rights_log.append({"user_id": user_id, "by": USERS[admin_id], "reason": reason})
         return True
@@ -209,8 +220,14 @@ def an_edition(fake, owner=7, sign="AB77", title="Agreed"):
     )
 
 
-def release(client, set_id, notes=None):
-    return client.post(f"/box-sets/{set_id}/releases", json={"notes": notes} if notes else {})
+def release(client, set_id, notes=None, version=None):
+    """Release the edition at the version the client sees (or at `version`)."""
+    if version is None:
+        version = client.get(f"/box-sets/{set_id}").json()["version"]
+    return client.post(
+        f"/box-sets/{set_id}/releases",
+        json={"version": version, **({"notes": notes} if notes else {})},
+    )
 
 
 # --- releases -----------------------------------------------------------------------------
@@ -236,7 +253,12 @@ def test_releasing_snapshots_the_edition_and_opens_it_for_voting(
         )
         assert body["contributors"] == ["anouk", "dev"]
         assert fake.sets[set_id]["everyone"] == "view"
-        fake.boxes[max(fake.boxes)]["sign"] = "AB01"  # editing the edition afterwards...
+        box_id = body["boxes"][0]["id"]
+        saved = owner.patch(  # editing the edition afterwards...
+            f"/box-sets/{set_id}",
+            json={"version": 0, "changes": [{"op": "update", "box_id": box_id, "sign": "AB01"}]},
+        )
+        assert saved.status_code == 200, saved.text
         assert (
             owner.get(f"/editions/{body['id']}").json()["boxes"][0]["sign"] == "AB77"
         )  # ...leaves the release
@@ -492,27 +514,48 @@ def test_sql_counts_only_votes_of_accounts_that_may_vote(monkeypatch):
     assert "u.can_vote" in sql and params == ("HT-1",)
 
 
+SNAPSHOT = {
+    "tablet": "HT-1",
+    "title": None,
+    "notes": None,
+    "version": 4,
+    "width": 10,
+    "height": 10,
+    "boxes": [],
+    "merged_from": [],
+    "contributors": ["dev"],
+}
+
+
 def test_sql_numbers_releases_and_opens_the_edition(monkeypatch):
     controller, _, cursor = edition_sql(monkeypatch)
-    cursor.fetchone.side_effect = [{"everyone": "none"}, {"next": 3}]
+    cursor.fetchone.side_effect = [{"version": 4, "everyone": "none"}, {"number": 2, "version": 3}]
     cursor.lastrowid = 12
-    snapshot = {
-        "tablet": "HT-1",
-        "title": None,
-        "notes": None,
-        "version": 4,
-        "width": 10,
-        "height": 10,
-        "boxes": [],
-        "merged_from": [],
-        "contributors": ["dev"],
-    }
-    assert controller.create_release(5, 7, snapshot) == 12
+    taken = []
+    assert controller.create_release(5, 7, 4, lambda: taken.append(1) or SNAPSHOT) == 12
     statements = [call.args[0] for call in cursor.execute.call_args_list]
-    assert "FOR UPDATE" in statements[0] and "MAX(number)" in statements[1]
+    assert "FOR UPDATE" in statements[0] and "ORDER BY number DESC" in statements[1]
+    assert taken == [1]  # the snapshot is taken after the lock, before the insert
     assert cursor.execute.call_args_list[2].args[1][:2] == (5, 3)
     assert json.loads(cursor.execute.call_args_list[2].args[1][10]) == ["dev"]
     assert "everyone = 'view'" in statements[3]
+
+
+@pytest.mark.parametrize(
+    "locked,latest,error",
+    [
+        ({"version": 5, "everyone": "view"}, None, StaleEdition),  # saved since the client saw 4
+        (None, None, StaleEdition),  # gone
+        ({"version": 4, "everyone": "view"}, {"number": 1, "version": 4}, NothingNewToRelease),
+    ],
+)
+def test_sql_refuses_a_stale_or_repeated_release_before_writing(monkeypatch, locked, latest, error):
+    controller, connection, cursor = edition_sql(monkeypatch)
+    cursor.fetchone.side_effect = [locked, latest]
+    with pytest.raises(error):
+        controller.create_release(5, 7, 4, lambda: pytest.fail("no snapshot for a refused release"))
+    assert not any("INSERT" in call.args[0] for call in cursor.execute.call_args_list)
+    connection.rollback.assert_called_once()
 
 
 def test_sql_voters_wait_a_day(monkeypatch):

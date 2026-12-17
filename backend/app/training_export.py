@@ -37,7 +37,7 @@ class ExportDataController(DataController):
             try:
                 cursor.execute(
                     "SELECT s.id, s.owner_id, s.analysis_id, s.tablet_slug, s.start, s.width, s.height, s.version, "
-                    "s.updated_at, a.filename, i.storage_key, a.format, u.username AS owner_username, u.is_admin, u.is_reviewer "
+                    "s.updated_at, a.filename, i.storage_key, a.format, u.email AS owner_email, u.is_admin, u.is_reviewer "
                     "FROM box_set s JOIN `user` u ON u.id = s.owner_id "
                     "LEFT JOIN analysis a ON a.id = s.analysis_id LEFT JOIN analysis_image i ON i.analysis_id = a.id "
                     "ORDER BY s.id"
@@ -51,12 +51,14 @@ class ExportDataController(DataController):
             finally:
                 cursor.close()
         for copy in copies:
-            admin, reviewer, username = (
+            admin, reviewer, email = (
                 copy.pop("is_admin"),
                 copy.pop("is_reviewer"),
-                copy.pop("owner_username"),
+                copy.pop("owner_email"),
             )
-            copy["owner_trusted"] = bool(admin or reviewer or reviewer_from_env(username or ""))
+            copy["owner_trusted"] = bool(
+                admin or reviewer or reviewer_from_env(copy["owner_id"], email or "")
+            )
         if not everyone:
             copies = [copy for copy in copies if copy["owner_trusted"]]
         by_copy: dict[int, list[dict]] = {}

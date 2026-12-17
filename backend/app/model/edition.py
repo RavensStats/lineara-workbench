@@ -18,6 +18,7 @@ def _reason(value: str) -> str:
 
 
 class ReleaseCreate(BaseModel):
+    version: int = Field(ge=0, le=2**32 - 1)  # the edition's version the releaser reviewed
     notes: str | None = Field(default=None, max_length=2000)  # what changed, for voters
 
 

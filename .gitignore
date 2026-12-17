@@ -80,3 +80,6 @@ fraction-solver/data
 
 # Private uploaded tablets; persist this directory separately from deployments.
 /storage/
+
+# Hypothesis example database (property tests)
+.hypothesis/

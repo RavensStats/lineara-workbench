@@ -5,7 +5,7 @@ from threading import Thread
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as DatabaseError
-from backend.app import tablet_demo
+from backend.app import preflight, tablet_demo
 from backend.app.routes.reading_routes import router as reading_router
 from backend.app.routes.tablet_demo_routes import router as tablet_demo_router
 from backend.app.routes.user_routes import router as user_router
@@ -34,6 +34,8 @@ from backend.app.routes.invite_routes import router as invite_router
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # APP_ENV=production: refuse to start with an unsafe configuration (backend/app/preflight.py).
+    preflight.run(_app)
     # Loading the models takes ~20-60 s on CPU; do it in the background at startup
     # so the first upload doesn't wait. PRELOAD_MODELS=0 turns it off (tests do).
     if os.getenv("PRELOAD_MODELS", "1") != "0":
@@ -41,7 +43,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="ASE Backend", lifespan=lifespan)
+# In production the API docs are off: they list every route and model to anyone.
+_docs = {} if not preflight.production() else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="ASE Backend", lifespan=lifespan, **_docs)
 
 app.include_router(share_router)  # before user_router: /users/search is not /users/{user_id}
 app.include_router(user_router)
