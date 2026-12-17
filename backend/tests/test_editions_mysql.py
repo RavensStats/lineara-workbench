@@ -1,13 +1,11 @@
 """The one-pass read of every released tablet agrees with the per-tablet queries, on MySQL."""
 
 import os
-from uuid import uuid4
 
 import pytest
 
-from backend.app.data_controller.box_set_data_controller import BoxSetDataController
 from backend.app.data_controller.edition_data_controller import EditionDataController
-from backend.app.data_controller.user_data_controller import UserDataController
+from backend.tests.mysql_fixtures import an_edition, people, snapshot
 
 pytestmark = [
     pytest.mark.mysql,
@@ -15,43 +13,23 @@ pytestmark = [
 ]
 
 
-def snapshot(slug: str) -> dict:
-    return {
-        "tablet": slug,
-        "title": "t",
-        "notes": None,
-        "version": 0,
-        "width": 10,
-        "height": 10,
-        "boxes": [],
-        "merged_from": [],
-        "contributors": [],
-    }
-
-
 def test_released_state_matches_the_per_tablet_queries():
-    name = uuid4().hex[:12]
-    users = UserDataController()
     editions = EditionDataController()
-    people = [
-        users.create_user(f"rs-{name}-{i}@ase3.com", f"rs-{name}-{i}", "secret").id
-        for i in range(3)
-    ]
-    slugs = [f"ZZ-{name}-{i}" for i in range(2)]
-    try:
-        sets = [
-            BoxSetDataController().create_edition(people[0], slug, "t", 10, 10, [], [])
-            for slug in slugs
-        ]
-        releases = [
-            editions.create_release(set_id, people[0], snapshot(slug))
-            for set_id, slug in zip(sets, slugs)
-            for _ in range(2)
-        ]
-        editions.vote(slugs[0], people[1], releases[1])
-        editions.vote(slugs[0], people[2], releases[1])
-        editions.vote(slugs[1], people[1], releases[2])
-        editions.set_override(slugs[1], releases[3], people[0], "an admin's choice")
+    with people(3) as (owner, first_voter, second_voter):
+        slugs = [f"STATE-{owner}-{i}" for i in range(2)]
+        releases = []
+        for slug in slugs:
+            for _ in range(2):  # two editions of each tablet, one release each
+                set_id = an_edition(owner, slug)
+                releases.append(
+                    editions.create_release(
+                        set_id, owner, 0, lambda s=set_id, t=slug: {**snapshot(s, 0), "tablet": t}
+                    )
+                )
+        editions.vote(slugs[0], first_voter, releases[1])
+        editions.vote(slugs[0], second_voter, releases[1])
+        editions.vote(slugs[1], first_voter, releases[2])
+        editions.set_override(slugs[1], releases[3], owner, "An admin's choice for this tablet.")
 
         state = editions.released_state()
         for slug in slugs:
@@ -65,13 +43,3 @@ def test_released_state_matches_the_per_tablet_queries():
             )
         assert state[slugs[0]]["counts"] == {releases[1]: (2, 0)}
         assert state[slugs[1]]["override"]["release_id"] == releases[3]
-    finally:
-        with editions.connection() as connection:
-            cursor = connection.cursor()
-            for slug in slugs:
-                cursor.execute("DELETE FROM edition_override WHERE tablet_slug = %s", (slug,))
-                cursor.execute("DELETE FROM edition_vote WHERE tablet_slug = %s", (slug,))
-                cursor.execute("DELETE FROM edition_release WHERE tablet_slug = %s", (slug,))
-            for identifier in people:
-                cursor.execute("DELETE FROM `user` WHERE id = %s", (identifier,))
-            cursor.close()
