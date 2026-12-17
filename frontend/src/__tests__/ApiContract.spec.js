@@ -14,6 +14,7 @@ import tabletReadingView from '../views/TabletReadingView.vue?raw'
 import shareAnalysis from '../components/ShareAnalysis.vue?raw'
 import communityView from '../views/CommunityView.vue?raw'
 import discussionView from '../views/DiscussionView.vue?raw'
+import profileView from '../views/ProfileView.vue?raw'
 import benchmarksView from '../views/BenchmarksView.vue?raw'
 import glyphPane from '../components/glyphs/GlyphOccurrencesPane.vue?raw'
 import signCorrection from '../components/analysis/SignCorrection.vue?raw'
@@ -54,6 +55,9 @@ const CALLS = [
   { method: 'get', path: '/community/discussions/{discussion_id}', source: discussionView, snippet: 'communityApi(`/discussions/${id}`)' },
   { method: 'get', path: '/community/discussions/{discussion_id}/comments', source: discussionView, snippet: 'communityApi(`/discussions/${id}/comments`)' },
   { method: 'post', path: '/community/discussions/{discussion_id}/comments', source: discussionView, snippet: 'communityApi(`/discussions/${id}/comments`, {' },
+  { method: 'delete', path: '/community/discussions/{discussion_id}', source: discussionView, snippet: 'communityApi(`/discussions/${discussion.value.id}`, { method: \'DELETE\' })' },
+  { method: 'delete', path: '/community/discussions/{discussion_id}/comments/{comment_id}', source: discussionView, snippet: 'communityApi(`/discussions/${discussion.value.id}/comments/${comment.id}`, {' },
+  { method: 'delete', path: '/users/me', source: profileView, snippet: "sessionFetch('/api/users/me', {" },
   { method: 'post', path: '/users/register', source: authForm, snippet: '/api/users/${props.mode}' },
   { method: 'post', path: '/users/login', source: authForm, snippet: '/api/users/${props.mode}' },
   { method: 'post', path: '/users/register', source: useAuth, snippet: '/api/users/${mode}' },
@@ -181,14 +185,16 @@ const ANALYSIS_TEMPLATE = analysisView.slice(analysisView.indexOf('<template>'))
 const ANALYSIS_FIELDS = [...new Set([...ANALYSIS_TEMPLATE.matchAll(/ANALYSIS\.(\w+)/g)].map((m) => m[1]))]
 
 describe('API contract', () => {
-  it('provides the community author, image and analysis without requiring a session to read', () => {
+  it('provides the community author, image and analysis, with the session optional to read', () => {
     expect(responseFields('get', '/community/discussions/{discussion_id}', '200')).toEqual(
       expect.arrayContaining(['id', 'title', 'author_username', 'created_at', 'image_url', 'result', 'sign_id', 'symbol', 'symbol_name', 'tablet_filename', 'parent_discussion', 'symbol_discussions']),
     )
+    // Reading accepts the session cookie without requiring it: COMMUNITY_VISIBILITY decides.
     const operation = contract.paths['/community/discussions/{discussion_id}'].get
-    expect(operation.security).toBeUndefined()
+    expect(operation.security).toEqual([{ APIKeyCookie: [] }])
+    expect(Object.keys(operation.responses)).toContain('401')
     expect(contract.paths['/community/discussions'].post.security).toEqual([{ APIKeyCookie: [] }])
-    expect(requestFields('post', '/community/discussions')).toEqual(expect.arrayContaining(['analysis_id', 'title', 'sign_id']))
+    expect(requestFields('post', '/community/discussions')).toEqual(expect.arrayContaining(['analysis_id', 'title', 'sign_id', 'image_public']))
     expect(requestFields('post', '/community/discussions/{discussion_id}/comments')).toEqual(['body'])
   })
   it('paginates searches and returns parent context for the tablet tree', () => {

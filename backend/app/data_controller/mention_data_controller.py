@@ -15,7 +15,8 @@ class MentionDataController(DataController):
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT analysis_id FROM community_discussion WHERE id = %s", (discussion_id,)
+                    "SELECT analysis_id FROM community_discussion WHERE id = %s AND removed_at IS NULL",
+                    (discussion_id,),
                 )
                 discussion = cursor.fetchone()
                 if discussion is None:
