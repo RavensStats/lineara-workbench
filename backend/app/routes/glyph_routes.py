@@ -21,7 +21,7 @@ from fastapi import (
 from mysql.connector import Error as DatabaseError
 from PIL import Image, ImageDraw
 
-from backend.app import glyph_index, reading, sketch_search
+from backend.app import glyph_index, reading, sketch_search, tablet_demo
 from backend.app.rate_limit import ANNOTATIONS, ANNOTATIONS_DAILY, SKETCHES, check_all, record_all
 from backend.app.auth import AuthenticatedWrite, is_admin
 from backend.app.community_access import CommunityReader
@@ -160,7 +160,14 @@ def _framed(image: Image.Image) -> bytes:
 
 def _drawn_preview(occurrence: glyph_index.Occurrence) -> bytes | None:
     """The occurrence's own drawing if its crop is downloaded, else its box cut from the tracing."""
-    crop = reading.sign_image(occurrence.slug, occurrence.position) if occurrence.has_crop else None
+    try:
+        crop = (
+            reading.sign_image(occurrence.slug, occurrence.position)
+            if occurrence.has_crop
+            else None
+        )
+    except ValueError:  # the tablet's document is not downloaded: use its tracing, if any
+        crop = None
     if crop is not None:
         with Image.open(crop) as source:
             return _framed(_on_white(source))
@@ -306,7 +313,7 @@ def sketch(
     except glyphembed.BadCrop as error:
         raise HTTPException(422, str(error)) from error
     except sketch_search.SketchBusy as error:
-        raise HTTPException(503, str(error)) from error
+        raise HTTPException(503, str(error), headers={"Retry-After": "5"}) from error
     except (FileNotFoundError, RuntimeError) as error:
         raise HTTPException(503, "The sign reader is unavailable.") from error
     named = {sign_key(entry.sign): entry for entry in catalogue()}
@@ -362,6 +369,8 @@ def occurrences_for_crop(
             reference = glyph_index.embed_crop(data)
         except glyphembed.BadCrop as error:
             raise HTTPException(422, str(error)) from error
+        except tablet_demo.ReaderBusy as error:
+            raise HTTPException(503, str(error), headers={"Retry-After": "5"}) from error
         except (FileNotFoundError, RuntimeError) as error:
             raise HTTPException(503, "The sign reader is unavailable.") from error
     return _page(index, sign, limit, offset, reference)
@@ -472,7 +481,11 @@ def tablet_thumbnail(
     position: Annotated[int | None, Query(ge=0, le=1_000_000)] = None,
     width: Annotated[int, Query(ge=64, le=MAX_THUMBNAIL)] = 480,
 ) -> Response:
-    """The tablet drawing, downscaled, with one sign's box outlined when `position` has a known box."""
+    """The tablet drawing, downscaled, with one sign's box outlined when `position` has a known box.
+
+    `width` is rounded up to the next of 120, 240, 480 or 960 pixels, so every request is one
+    of a few cached renderings."""
+    width = thumbnail_width(width)
     path = glyph_index.tracing_path(slug)
     if path is None:
         raise HTTPException(404, "This tablet's drawing is not cached.")
@@ -486,7 +499,15 @@ def tablet_thumbnail(
     )
 
 
-@lru_cache(maxsize=128)
+THUMBNAIL_WIDTHS = (120, 240, 480, MAX_THUMBNAIL)
+
+
+def thumbnail_width(width: int) -> int:
+    """The smallest rendered width at least `width` (the largest for anything above it)."""
+    return next((size for size in THUMBNAIL_WIDTHS if size >= width), MAX_THUMBNAIL)
+
+
+@lru_cache(maxsize=256)
 def _thumbnail(path: str, _modified_ns: int, width: int, box) -> bytes:
     with Image.open(path) as source:
         image = source.convert("RGBA")

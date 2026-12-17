@@ -86,8 +86,9 @@ def scholar_signs(index: glyph_index.GlyphIndex, slug: str) -> list[DetectedSign
     ]
 
 
-class ReaderBusy(Exception):
-    """The reader is reading another tablet; reading is one at a time."""
+# The reader is reading another tablet or serving another request; reading is one at a time.
+# The same class as the shared inference lock's, so every route that maps one maps both to 503.
+ReaderBusy = tablet_demo.ReaderBusy
 
 
 _MODEL_LOCK = Lock()

@@ -9,11 +9,14 @@ SigLA's via lineara.eu.
 
 import base64
 import csv
+import hashlib
 import io
 import json
 import os
 import xml.etree.ElementTree as ET
+from collections import OrderedDict
 from pathlib import Path
+from threading import Lock
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -107,6 +110,17 @@ def to_json(release: Release) -> bytes:
     return json.dumps(document, ensure_ascii=False, indent=2).encode()
 
 
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def spreadsheet_safe(value):
+    """A text cell a spreadsheet will show as text: one starting like a formula gets a leading
+    apostrophe (OWASP CSV injection). Numbers are left alone, so negative values stay numbers."""
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
+
+
 def to_csv(release: Release) -> bytes:
     out = io.StringIO()
     out.write(f"# {citation(release)}\n")
@@ -130,14 +144,13 @@ def to_csv(release: Release) -> bytes:
     writer = csv.DictWriter(out, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
     writer.writeheader()
     for row in _boxes(release):
-        writer.writerow(
-            {
-                **row,
-                "alternatives": " ".join(row["alternatives"]),
-                "line": "" if row["line"] is None else row["line"] + 1,
-                "order": "" if row["order"] is None else row["order"] + 1,
-            }
-        )
+        cells = {
+            **row,
+            "alternatives": " ".join(row["alternatives"]),
+            "line": "" if row["line"] is None else row["line"] + 1,
+            "order": "" if row["order"] is None else row["order"] + 1,
+        }
+        writer.writerow({name: spreadsheet_safe(value) for name, value in cells.items()})
     return out.getvalue().encode(
         "utf-8-sig"
     )  # with a BOM, so spreadsheets read the Linear A names right
@@ -340,3 +353,38 @@ def _glyph(parent: ET.Element, row: dict | None) -> None:
         attributes["ref"] = f"#{row['sign']}"
     glyph = ET.SubElement(holder, _tei("g"), attributes)
     glyph.text = row["reading"] or row["sign"] or "?"
+
+
+# Releases do not change, so a rendered drawing is reused instead of decoding and re-encoding the
+# tracing on every download. The key covers everything the file shows (the release as served,
+# including contributor names resolved at read time, and the tracing's mtime), so nothing stale
+# is served if any of it changes. About 1-3 MB per entry.
+_RENDERED: OrderedDict[tuple, bytes] = OrderedDict()
+_RENDERED_LOCK = Lock()
+RENDER_CACHE_SIZE = 32
+
+
+def rendered(fmt: str, release: Release, path: Path | None) -> bytes:
+    """to_svg / to_png, cached per release content and tracing."""
+    render = {"svg": to_svg, "png": to_png}[fmt]
+    key = (
+        fmt,
+        hashlib.sha256(release.model_dump_json().encode()).hexdigest(),
+        str(path) if path else "",
+        path.stat().st_mtime_ns if path else 0,
+    )
+    with _RENDERED_LOCK:
+        if key in _RENDERED:
+            _RENDERED.move_to_end(key)
+            return _RENDERED[key]
+    body = render(release, path)
+    with _RENDERED_LOCK:
+        _RENDERED[key] = body
+        while len(_RENDERED) > RENDER_CACHE_SIZE:
+            _RENDERED.popitem(last=False)
+    return body
+
+
+def clear_rendered() -> None:
+    with _RENDERED_LOCK:
+        _RENDERED.clear()

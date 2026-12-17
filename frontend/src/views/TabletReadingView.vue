@@ -67,7 +67,7 @@ const damagedLines = computed(() =>
 
 async function getJson(url) {
   const response = await fetch(url)
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status })
   return response.json()
 }
 
@@ -76,8 +76,12 @@ async function load() {
   error.value = ''
   try {
     reading.value = await getJson(`/api/tablets/${slug}/reading`)
-  } catch {
-    error.value = 'The tablet reading could not be loaded. Check that the backend is running.'
+  } catch (failure) {
+    // The server only serves tablets from its downloaded corpus; it never fetches one on request.
+    error.value =
+      failure.status === 404
+        ? 'This tablet is not on this server yet. An admin can download the corpus from the Tablets page.'
+        : 'The tablet reading could not be loaded. Check that the backend is running.'
     loading.value = false
     return
   }

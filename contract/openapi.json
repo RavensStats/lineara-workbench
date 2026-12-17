@@ -14136,13 +14136,13 @@
             }
           },
           {
-            "description": "Minimum detection confidence (0–1).",
+            "description": "Minimum detection confidence (0–1), rounded to the nearest 0.05.",
             "in": "query",
             "name": "confidence",
             "required": false,
             "schema": {
               "default": 0.25,
-              "description": "Minimum detection confidence (0–1).",
+              "description": "Minimum detection confidence (0–1), rounded to the nearest 0.05.",
               "exclusiveMinimum": 0,
               "maximum": 1,
               "title": "Confidence",
@@ -14176,13 +14176,13 @@
         "operationId": "predictions_tablet_demo_ht13_predictions_get",
         "parameters": [
           {
-            "description": "Minimum detection confidence (0–1).",
+            "description": "Minimum detection confidence (0–1), rounded to the nearest 0.05.",
             "in": "query",
             "name": "confidence",
             "required": false,
             "schema": {
               "default": 0.25,
-              "description": "Minimum detection confidence (0–1).",
+              "description": "Minimum detection confidence (0–1), rounded to the nearest 0.05.",
               "exclusiveMinimum": 0,
               "maximum": 1,
               "title": "Confidence",
@@ -15010,6 +15010,8 @@
             "name": "slug",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
               "title": "Slug",
               "type": "string"
             }
@@ -15028,15 +15030,25 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Tablet Fraction Signs",
@@ -15195,6 +15207,8 @@
             "name": "slug",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
               "title": "Slug",
               "type": "string"
             }
@@ -15213,15 +15227,25 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Tablet Reading",
@@ -15239,6 +15263,8 @@
             "name": "slug",
             "required": true,
             "schema": {
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$",
               "title": "Slug",
               "type": "string"
             }
@@ -15257,15 +15283,25 @@
           "200": {
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Tablet Sign Image",
@@ -15276,7 +15312,7 @@
     },
     "/tablets/{slug}/thumbnail.png": {
       "get": {
-        "description": "The tablet drawing, downscaled, with one sign's box outlined when `position` has a known box.",
+        "description": "The tablet drawing, downscaled, with one sign's box outlined when `position` has a known box.\n\n`width` is rounded up to the next of 120, 240, 480 or 960 pixels, so every request is one\nof a few cached renderings.",
         "operationId": "tablet_thumbnail_tablets__slug__thumbnail_png_get",
         "parameters": [
           {

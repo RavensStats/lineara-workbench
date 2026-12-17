@@ -576,13 +576,13 @@
   "user": 200
  },
  "GET /tablets/{slug}/fraction-signs": {
-  "admin": 200,
-  "anonymous": 200,
-  "owner": 200,
-  "reviewer": 200,
-  "shared_edit": 200,
-  "shared_view": 200,
-  "user": 200
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
  },
  "GET /tablets/{slug}/glyph-activity": {
   "admin": 503,
@@ -603,13 +603,13 @@
   "user": 200
  },
  "GET /tablets/{slug}/reading": {
-  "admin": 200,
-  "anonymous": 200,
-  "owner": 200,
-  "reviewer": 200,
-  "shared_edit": 200,
-  "shared_view": 200,
-  "user": 200
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
  },
  "GET /tablets/{slug}/signs/{position}.png": {
   "admin": 404,
