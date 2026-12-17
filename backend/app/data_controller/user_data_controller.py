@@ -13,6 +13,8 @@ from backend.app.model.user import Account, User, UserPublic
 
 _PASSWORD_SCHEME = "pbkdf2_sha256"
 _PASSWORD_ITERATIONS = 600_000
+DELETED_USERNAME_PREFIX = "former-member-"
+DELETED_EMAIL_DOMAIN = "deleted.example.com"
 
 class DuplicateUserError(Exception):
     """Raised when an email or username is already registered."""
@@ -234,6 +236,11 @@ class UserDataController(DataController):
         """
         normalized_email = _normalize_email(email)
         normalized_username = _normalize_username(username)
+        # Deleted accounts are renamed to these (account_data_controller): nobody may take them.
+        if normalized_username.casefold().startswith(DELETED_USERNAME_PREFIX):
+            raise DuplicateUserError("username")
+        if normalized_email.endswith("@" + DELETED_EMAIL_DOMAIN):
+            raise DuplicateUserError("email")
         password_hash = hash_password(password)
 
         try:

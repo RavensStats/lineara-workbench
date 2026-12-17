@@ -22,8 +22,9 @@ from mysql.connector import Error as DatabaseError
 from PIL import Image, ImageDraw
 
 from backend.app import glyph_index, reading, sketch_search
-from backend.app.rate_limit import SKETCHES
-from backend.app.auth import AuthenticatedWrite
+from backend.app.rate_limit import ANNOTATIONS, ANNOTATIONS_DAILY, SKETCHES, check_all, record_all
+from backend.app.auth import AuthenticatedWrite, is_admin
+from backend.app.community_access import CommunityReader
 from backend.app.data_controller.correction_data_controller import (
     catalogue,
     catalogue_spelling,
@@ -370,12 +371,13 @@ def occurrences_for_crop(
 @router.get(
     "/glyphs/{sign}/annotations",
     response_model=AnnotationPage,
-    responses={503: {"model": ApiError}},
+    responses={401: {"model": ApiError}, 503: {"model": ApiError}},
 )
 def annotations(
     sign: Annotated[str, SIGN_PATH],
     controller: GlyphController,
     response: Response,
+    _reader: CommunityReader,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     before: Annotated[int | None, Query(ge=1, le=2**64 - 1)] = None,
 ):
@@ -398,6 +400,7 @@ def annotations(
         401: {"model": ApiError},
         403: {"model": ApiError},
         422: {"model": ApiError},
+        429: {"model": ApiError},
     },
 )
 def create_annotation(
@@ -408,6 +411,8 @@ def create_annotation(
     controller: GlyphController,
 ):
     """One comment, saved against every listed occurrence. Each must really be this sign."""
+    limits = (ANNOTATIONS, ANNOTATIONS_DAILY)
+    check_all(limits, f"user:{user.id}", "You are commenting very fast. Please wait a little.")
     wrong = [
         f"{t.tablet}#{t.position}"
         for t in payload.targets
@@ -416,7 +421,7 @@ def create_annotation(
     if wrong:
         raise HTTPException(422, f"Not occurrences of {sign}: {', '.join(wrong[:5])}")
     try:
-        return controller.create_annotation(
+        created = controller.create_annotation(
             user.id,
             sign,
             payload.body,
@@ -425,6 +430,8 @@ def create_annotation(
         )
     except DatabaseError as error:
         raise HTTPException(503, "The comment could not be saved. Please try again.") from error
+    record_all(limits, f"user:{user.id}")
+    return created
 
 
 @router.delete(
@@ -441,9 +448,13 @@ def delete_annotation(
     annotation_id: Annotated[int, Path(gt=0, le=2**64 - 1)],
     user: AuthenticatedWrite,
     controller: GlyphController,
+    reason: Annotated[str | None, Query(max_length=500)] = None,
 ):
+    """Delete your comment; an admin may remove anyone's (kept out of sight, with a record)."""
     try:
         deleted = controller.delete_annotation(annotation_id, user.id)
+        if not deleted and is_admin(user):
+            deleted = controller.remove_annotation(annotation_id, user.id, reason)
     except DatabaseError as error:
         raise HTTPException(503, "The comment could not be deleted. Please try again.") from error
     if not deleted:

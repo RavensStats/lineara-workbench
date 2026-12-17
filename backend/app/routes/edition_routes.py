@@ -145,7 +145,8 @@ def release_edition(
             for box in copy.boxes
         ],
         "merged_from": [item.model_dump() for item in copy.merged_from],
-        "contributors": sorted(set(copy.contributors) | {copy.owner}),
+        # User ids, named when read: a renamed or deleted account shows its current name.
+        "contributors": sorted(set(controller.contributor_ids(set_id)) | {record["owner_id"]}),
     }
     try:
         release_id = editions.create_release(set_id, user.id, snapshot)

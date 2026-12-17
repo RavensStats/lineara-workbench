@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController, ImageTooLargeError
 from backend.app.model.analysis import SavedAnalysisResult, ApiError
 from backend.app.auth import AuthenticatedWrite, CurrentUser
+from backend.app.image_storage import strip_metadata
 from backend.app.rate_limit import UPLOADS
 from backend.app.routes.community_routes import tablet_response
 from mysql.connector import Error as DatabaseError
@@ -53,6 +54,12 @@ def analyze(file: UploadFile, analysis_data_controller: AnalysisController, user
                 raise HTTPException(422, "The image exceeds the 40 megapixel limit.")
             image.verify()
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as error:
+        raise HTTPException(422, "Invalid image.") from error
+    # Photos carry EXIF: GPS position, camera serial and time. Only the pixels are kept, and
+    # they are what the reader reads, what is stored and what is ever served.
+    try:
+        image_bytes = strip_metadata(image_bytes, image_format)
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as error:
         raise HTTPException(422, "Invalid image.") from error
     filename = re.sub(r"[\x00-\x1f\x7f]", "", (file.filename or "upload").replace("\\", "/").split("/")[-1])[:255] or "upload"
     try:

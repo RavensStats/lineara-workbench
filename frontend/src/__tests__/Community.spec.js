@@ -149,14 +149,15 @@ it('requires explicit publication and changes to a discussion link on success', 
   })
   expect(fetch).not.toHaveBeenCalled()
   await wrapper.get('button').trigger('click')
-  expect(wrapper.text()).toContain('will be public')
+  expect(wrapper.text()).toContain('shown in the community')
+  expect(wrapper.get('input[type="checkbox"]').element.checked).toBe(false)
   await wrapper.get('input').setValue('Reading?')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(fetch).toHaveBeenCalledWith(
     '/api/community/discussions',
     expect.objectContaining({
-      body: JSON.stringify({ analysis_id: 12, title: 'Reading?' }),
+      body: JSON.stringify({ analysis_id: 12, title: 'Reading?', image_public: false }),
     }),
   )
   expect(wrapper.get('a[href="/community/3"]').text()).toContain('View discussion')
@@ -229,7 +230,12 @@ it.each([
     expect(fetch).toHaveBeenCalledWith(
       '/api/community/discussions',
       expect.objectContaining({
-        body: JSON.stringify({ analysis_id: 12, title: 'My custom title', sign_id: symbol.id }),
+        body: JSON.stringify({
+          analysis_id: 12,
+          title: 'My custom title',
+          image_public: false,
+          sign_id: symbol.id,
+        }),
       }),
     )
     expect(router.currentRoute.value.path).toBe('/community/3')
@@ -392,6 +398,7 @@ it('opens and publishes a symbol discussion directly from the owner’s shared t
       body: JSON.stringify({
         analysis_id: 12,
         title: 'A closer look',
+        image_public: false,
         sign_id: analysis.signs[0].id,
       }),
     }),
@@ -521,4 +528,23 @@ it('allows voting while composing a comment with a mention', async () => {
   )
   expect(wrapper.get('textarea').element.value).toBe('')
   expect(wrapper.get('[aria-label="Upvote"]').attributes('aria-pressed')).toBe('true')
+})
+
+it('sends the uploader’s choice to show the image to visitors', async () => {
+  const fetch = vi.fn(async (url) => ok(url === '/api/users/me' ? session : summary))
+  vi.stubGlobal('fetch', fetch)
+  await render('/analysis', {
+    components: { ShareAnalysis },
+    template: '<ShareAnalysis :analysis-id="12" filename="tablet.png" />',
+  })
+  await wrapper.get('button').trigger('click')
+  await wrapper.get('input[type="checkbox"]').setValue(true)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/community/discussions',
+    expect.objectContaining({
+      body: JSON.stringify({ analysis_id: 12, title: 'tablet.png', image_public: true }),
+    }),
+  )
 })

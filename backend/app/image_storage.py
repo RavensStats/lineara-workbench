@@ -7,9 +7,42 @@ from math import ceil, floor, isfinite
 from pathlib import Path
 from uuid import uuid4
 
-from PIL import Image
+from PIL import Image, ImageOps
+from PIL.JpegImagePlugin import JpegImageFile
+from PIL.PngImagePlugin import PngImageFile
 
 from backend.app.model.analysis import Box
+
+DECODERS = {"PNG": PngImageFile, "JPEG": JpegImageFile}
+
+
+def strip_metadata(content: bytes, image_format: str, *, transpose: bool = True) -> bytes:
+    """Re-encode an image without its metadata: EXIF (with GPS, camera and time), XMP, IPTC,
+    comments and PNG text chunks. Only the colour profile and PNG transparency are kept.
+
+    With `transpose`, the EXIF orientation is applied to the pixels first, so the stored image
+    looks as it did on the uploader's screen; the reader then sees the same pixels. Existing
+    uploads were read without it, so scripts/strip_upload_metadata.py keeps their pixels as
+    they are (transpose=False) and their saved boxes still line up.
+
+    Raises OSError or ValueError for an image Pillow cannot decode.
+    """
+    # The two decoders directly, as the upload route does: Ultralytics replaces Image.open.
+    with DECODERS[image_format](BytesIO(content)) as source:
+        source.load()
+        image = ImageOps.exif_transpose(source) if transpose else source.copy()
+        icc_profile = source.info.get("icc_profile")
+        kept = {key: source.info[key] for key in ("transparency",) if key in source.info}
+    image.info = kept  # JPEG saving would otherwise copy a comment from info
+    options = {"icc_profile": icc_profile} if icc_profile else {}
+    output = BytesIO()
+    if image_format == "JPEG":
+        if image.mode not in ("RGB", "L", "CMYK"):
+            image = image.convert("RGB")
+        image.save(output, "JPEG", quality=95, **options)
+    else:
+        image.save(output, "PNG", **options)
+    return output.getvalue()
 
 
 def crop_symbol(key: str, box: Box) -> bytes:

@@ -7,7 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.auth import COOKIE_NAME, csrf_token, token_hash
-from backend.app.data_controller.edition_data_controller import EditionDataController
+from backend.app.data_controller.edition_data_controller import (
+    EditionDataController,
+    contributor_names,
+)
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
 from backend.app.model.user import Account
@@ -31,8 +34,10 @@ class FakeEditions:
 
     def _row(self, release):
         copy = self.box_sets.sets[release["set_id"]]
+        names = {**getattr(self.box_sets, "usernames", {}), **USERS}
         return {
             **release,
+            "contributors": contributor_names(release["contributors"], names),
             "owner": USERS.get(copy["owner_id"], copy["owner"]),
             "everyone": copy.get("everyone", "none"),
             "owner_id": copy["owner_id"],

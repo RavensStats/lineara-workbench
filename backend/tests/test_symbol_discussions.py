@@ -100,7 +100,7 @@ def test_symbol_creation_and_duplicate_title_response(client, monkeypatch):
     monkeypatch.setattr(CommunityDataController, "create_discussion", create)
     payload = {"analysis_id": 12, "sign_id": 0, "title": "  My interpretation  "}
     assert client.post("/community/discussions", json=payload).status_code == 201
-    create.assert_called_once_with(7, 12, "My interpretation", 0)
+    create.assert_called_once_with(7, 12, "My interpretation", 0, False)
     create.side_effect = DuplicateDiscussionTitle("Choose another title.")
     response = client.post("/community/discussions", json=payload)
     assert response.status_code == 409
@@ -200,7 +200,12 @@ def test_public_image_uses_saved_box_and_missing_files_return_404(client, monkey
     key = store_image(png(), "PNG")
     _, cursor = connection_with_rows(monkeypatch, [])
     cursor.fetchone.side_effect = None
-    cursor.fetchone.return_value = {**saved_row(), "storage_key": key, "format": "PNG"}
+    cursor.fetchone.return_value = {
+        **saved_row(),
+        "storage_key": key,
+        "format": "PNG",
+        "image_public": True,
+    }
     client.cookies.clear()
     response = client.get("/community/discussions/3/image")
     assert response.status_code == 200

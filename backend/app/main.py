@@ -9,6 +9,7 @@ from backend.app import tablet_demo
 from backend.app.routes.reading_routes import router as reading_router
 from backend.app.routes.tablet_demo_routes import router as tablet_demo_router
 from backend.app.routes.user_routes import router as user_router
+from backend.app.routes.account_routes import router as account_router
 from backend.app.routes.analysis_routes import router as analysis_router
 from backend.app.routes.benchmark_routes import router as benchmark_router
 from backend.app.routes.glyph_routes import router as glyph_router
@@ -44,6 +45,7 @@ app = FastAPI(title="ASE Backend", lifespan=lifespan)
 
 app.include_router(share_router)  # before user_router: /users/search is not /users/{user_id}
 app.include_router(user_router)
+app.include_router(account_router)
 app.include_router(tablet_demo_router)
 app.include_router(reading_router)
 app.include_router(analysis_router)

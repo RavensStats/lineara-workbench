@@ -84,7 +84,9 @@ def test_public_discussion_keeps_private_analyses_and_comments_private(monkeypat
             assert detail["result"]["symbol_interpretation"] == "ku"
             assert "crop" not in detail["result"]["signs"][0]
             assert "PRIVATE_NOTE" not in str(detail)
-            assert visitor.get(path + "/image").content == png()
+            # Shared without choosing to show the image publicly: members only.
+            assert visitor.get(path + "/image").status_code == 401
+            assert other.get(path + "/image").content == png()
             assert visitor.get(path + "/comments").json() == []
             assert other.get(private_url).status_code == 404
             assert other.get(private_url + "/comments").status_code == 404
