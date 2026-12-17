@@ -181,7 +181,7 @@ onBeforeUnmount(revokePreview)
             <input type="file" accept="image/png,image/jpeg" class="sr-only" @change="onInputChange" />
         </label>
 
-        <p v-if="ERROR_MESSAGE" role="alert" class="text-conf-low">
+        <p v-if="ERROR_MESSAGE" role="alert" class="text-worse">
             {{ ERROR_MESSAGE }}
         </p>
     </div>

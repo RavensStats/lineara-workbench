@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
   <main class="mx-auto max-w-5xl px-6 py-10">
     <RouterLink to="/community" class="underline">← Community</RouterLink>
     <LoadingIndicator v-if="loading" class="mt-6" label="Loading discussion…" />
-    <p v-if="error" role="alert" class="mt-6 text-conf-low">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-6 text-worse">{{ error }}</p>
     <RouterLink
       v-if="loginNeeded"
       :to="{ path: '/login', query: { redirect: route.fullPath } }"
@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
             </template>
           </li>
         </ol>
-        <p v-if="commentsError" role="alert" class="mt-4 text-conf-low">{{ commentsError }}</p>
+        <p v-if="commentsError" role="alert" class="mt-4 text-worse">{{ commentsError }}</p>
         <button v-if="commentsError" type="button" class="mt-2 underline" @click="load">
           Reload discussion
         </button>

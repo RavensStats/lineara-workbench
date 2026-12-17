@@ -120,7 +120,7 @@ async function submit() {
           />
         </div>
 
-        <p v-if="error" role="alert" class="rounded-lg border border-red-800/30 bg-red-50 p-3 text-sm text-red-900">
+        <p v-if="error" role="alert" class="rounded-lg border border-red-800/30 bg-red-50 p-3 text-sm text-worse">
           {{ error }}
         </p>
         <p v-if="success" role="status" class="rounded-lg border border-green-800/30 bg-green-50 p-3 text-sm text-green-900">

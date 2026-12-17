@@ -187,7 +187,7 @@ function compareLink(row) {
         }}<template v-if="META.model_version"> (model {{ META.model_version }})</template>.
       </p>
 
-      <p v-if="ERROR" class="mt-4 text-red-700" role="alert">{{ ERROR }}</p>
+      <p v-if="ERROR" class="mt-4 text-worse" role="alert">{{ ERROR }}</p>
       <p class="mt-3 text-sm text-ink/80" role="status" data-testid="queue-count">
         <template v-if="LOADING && !ITEMS.length">Loading…</template>
         <template v-else-if="!ERROR">{{ TOTAL }} item{{ TOTAL === 1 ? '' : 's' }}</template>

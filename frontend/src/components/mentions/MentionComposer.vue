@@ -237,7 +237,7 @@ defineExpose({ insertMention })
     <p id="mention-help" class="mt-1 text-sm text-ink/80">
       Type @ to mention a user, a symbol from this tablet or a sign (by number or reading).
     </p>
-    <p v-if="inputError" role="alert" class="mt-2 text-conf-low">{{ inputError }}</p>
+    <p v-if="inputError" role="alert" class="mt-2 text-worse">{{ inputError }}</p>
     <div v-if="open" class="mt-2 rounded-xl border border-ink/20 bg-page p-3 shadow-lg">
       <div role="group" aria-label="Mention type" class="flex gap-2">
         <button
@@ -259,7 +259,7 @@ defineExpose({ insertMention })
         class="mt-2 h-64 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
       >
         <LoadingIndicator v-if="loading" class="mt-3" label="Loading suggestions…" />
-        <p v-if="error" role="alert" class="mt-3 text-conf-low">{{ error }}</p>
+        <p v-if="error" role="alert" class="mt-3 text-worse">{{ error }}</p>
         <button
           v-if="error"
           type="button"

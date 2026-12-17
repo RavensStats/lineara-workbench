@@ -238,7 +238,7 @@ async function withdraw() {
         class="rounded border border-ink/30 bg-page px-3 py-1.5"
       />
 
-      <p v-if="ERROR" role="alert" class="text-conf-low">{{ ERROR }}</p>
+      <p v-if="ERROR" role="alert" class="text-worse">{{ ERROR }}</p>
 
       <div class="flex flex-wrap gap-3">
         <button

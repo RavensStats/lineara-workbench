@@ -75,6 +75,6 @@ watch(() => props.discussionId, load, { immediate: true })
     >
       ▼
     </button>
-    <span v-if="error" role="alert" class="text-sm text-red-900">{{ error }}</span>
+    <span v-if="error" role="alert" class="text-sm text-worse">{{ error }}</span>
   </div>
 </template>

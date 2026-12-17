@@ -136,7 +136,7 @@ async function share() {
             Cancel
           </button>
         </div>
-        <p v-if="error" role="alert" class="text-conf-low">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-worse">{{ error }}</p>
       </form>
     </template>
   </section>

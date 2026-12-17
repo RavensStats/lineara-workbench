@@ -61,9 +61,11 @@ const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.va
       :aria-busy="pending"
       @submit.prevent="submit"
     >
-      <h1 class="text-center text-4xl font-black uppercase">SIGNUP</h1>
+      <h1 class="text-center text-4xl font-black">Create an account</h1>
 
+      <label for="signup-username" class="-mb-2 text-sm font-semibold">Username</label>
       <input
+        id="signup-username"
         v-model="username"
         name="username"
         aria-label="Username"
@@ -76,14 +78,16 @@ const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.va
         pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,63}"
         aria-describedby="signup-username-hint"
         required
-        class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 focus:outline-2 focus:outline-accent"
+        class="w-full rounded-lg border border-ink/60 bg-page px-3 py-2 placeholder:text-ink/60 focus:outline-2 focus:outline-accent"
       />
 
       <p id="signup-username-hint" class="text-sm text-ink/80">
         3 to 64 letters, digits, dots, hyphens or underscores.
       </p>
 
+      <label for="signup-email" class="-mb-2 text-sm font-semibold">Email</label>
       <input
+        id="signup-email"
         v-model="email"
         autocomplete="email"
         name="email"
@@ -94,10 +98,12 @@ const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.va
         type="email"
         placeholder="Email"
         required
-        class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 read-only:text-ink/70 focus:outline-2 focus:outline-accent"
+        class="w-full rounded-lg border border-ink/60 bg-page px-3 py-2 placeholder:text-ink/60 read-only:text-ink/70 focus:outline-2 focus:outline-accent"
       />
 
+      <label for="signup-password" class="-mb-2 text-sm font-semibold">Password</label>
       <input
+        id="signup-password"
         v-model="password"
         name="password"
         aria-label="Password"
@@ -108,7 +114,7 @@ const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.va
         minlength="10"
         aria-describedby="signup-password-hint"
         required
-        class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 focus:outline-2 focus:outline-accent"
+        class="w-full rounded-lg border border-ink/60 bg-page px-3 py-2 placeholder:text-ink/60 focus:outline-2 focus:outline-accent"
       />
 
       <p id="signup-password-hint" class="text-sm text-ink/80">At least 10 characters.</p>
@@ -126,7 +132,7 @@ const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.va
 
     <div v-else class="mx-auto flex max-w-sm flex-col gap-4">
       <section class="rounded-3xl bg-card p-6 text-center" data-testid="invite-check">
-        <h1 class="text-4xl font-black uppercase">SIGNUP</h1>
+        <h1 class="text-4xl font-black">Create an account</h1>
         <p v-if="CHECK === 'checking'" role="status" class="mt-3">Checking your invite link…</p>
         <p v-else-if="CHECK === 'error'" role="alert" class="mt-3">
           Unable to check your invite link. Please try again later.
