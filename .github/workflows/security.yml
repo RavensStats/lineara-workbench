@@ -1,0 +1,74 @@
+name: Security
+
+# Secret scanning and known-vulnerability audits. Also weekly, because a new advisory
+# can make an unchanged lockfile vulnerable.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.13.17"
+
+jobs:
+  # Committed keys, tokens and passwords, in the commits a push or pull request adds
+  # (the whole history on the weekly run). Free for personal-account repos.
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  # Known vulnerabilities in what the deployed app runs: the backend's locked Python
+  # packages and the npm production dependencies. Dev-only tools are left out.
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # Reads uv.lock as locked; nothing is installed. PyTorch's +cpu builds are not on
+      # PyPI, so pip-audit lists them as skipped rather than audited.
+      - name: Python (backend)
+        run: |
+          uv export --project backend --locked --no-dev --extra cpu --no-emit-project \
+            --no-hashes --format requirements-txt -o "$RUNNER_TEMP/backend-requirements.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/backend-requirements.txt" \
+            --no-deps --disable-pip --progress-spinner off --desc on
+
+      # High and critical advisories fail; lower ones are reported in the log.
+      - name: npm (root and frontend production dependencies)
+        if: ${{ !cancelled() }}
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm --prefix frontend audit --omit=dev --audit-level=high

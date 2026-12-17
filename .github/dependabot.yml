@@ -1,0 +1,40 @@
+# Weekly update pull requests, grouped so each ecosystem opens one PR for minor and
+# patch updates. Major updates come one per package, to be reviewed on their own.
+# Security updates are separate and immediate once enabled in Settings > Code security.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directories: ["/", "/frontend", "/e2e"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # backend/ and fraction-solver/ are uv projects (pyproject.toml + uv.lock).
+  - package-ecosystem: uv
+    directories: ["/backend", "/fraction-solver"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  # The MySQL image CI and local development use. Major versions are moved by hand.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

@@ -1,0 +1,22 @@
+{
+  "_comment": "SHA-256 of every file in this project's model and data releases. scripts/fetch_models.py and scripts/fetch_corpus.py refuse a file whose digest differs. The releases are immutable; a new model is a new release and a new entry here.",
+  "repo": "RavensStats/lineara-workbench",
+  "releases": {
+    "lineara-reader-v2": {
+      "glyph_embeddings.npz": "afdf5cf28a003be744ee6941205a6dd59511de92b76a51d238f47d56f4779445",
+      "linear_a_bank.npz": "979447091fc585762a07dd1110756249551fb97fa826e1c3da5fe118a1ded683",
+      "linear_a_classifier.json": "aa7fadd26b2b387078bf65f997a531872bfbb7666290ffef00ade0f5c6930119",
+      "linear_a_classifier.pt": "616b9815205fb8073d8639fbc88a82293afa7b46108e57ce5c06b85cf9aac375",
+      "linear_a_comparer.pt": "b4dd2ecae3f068282f4ba665af9246e15aec388d905be9f86b192f3e6787ca62",
+      "linear_a_reader.json": "d7c7e529de27e451d80b9fc17cef6b1d7128950beeb4e3184f04a2282a3fbedf",
+      "linear_a_signs.pt": "f5cd6e1fa188023df31cca2de33cd89938b00ae8b9936dbbb411e3c2f6044136",
+      "MODEL_CARD.md": "daa7a8523e325c174768ddd4826a1a84ed4c488185edb30633a7cedbb1dc7656"
+    },
+    "lineara-corpus-v1": {
+      "LICENCE-corpus.txt": "7808da2315a0f1b742ccd06a4084e19cc9a5dc963b4dae4d5c71e4bb05bf18db",
+      "linear_a_corpus.zip": "6f05e3d1805b06cde4338423efd66c1dc50cd688153b840a59d0ad87f028dc3c",
+      "linear_a_sign_crops.zip": "6dfff63ac7c585534dcee17de939c6518f7eaf87c21ed4e060adff5d626eb582",
+      "linear_a_tracings.zip": "c788d9cd2c70b4badd22b2a78242e72fb90eb961575a31e9174a742e7d72b58e"
+    }
+  }
+}
