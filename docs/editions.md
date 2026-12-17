@@ -10,9 +10,13 @@ snapshots that never change.
 
 - **Who releases:** the edition's owner, or anyone it is shared with at manage, from the editor
   (**Release this edition for voting**), with optional notes for voters.
-- **What is released:** only saved changes. The editor refuses while there are unsaved ones.
+- **What is released:** only saved changes, at the version the releaser has on screen. The editor
+  refuses while there are unsaved ones, and the server refuses (409) if someone else saved since,
+  or if that version is already released.
 - **Visibility:** releasing opens the edition to everyone logged in, to view (if it was
-  private), since releases are for others to vote on.
+  private), since releases are for others to vote on. It then stays open to everyone for at
+  least viewing, and an edition with releases cannot be deleted: releases are permanent
+  (see [state-machines.md](state-machines.md)).
 - **Permalink:** each release has its own page, `/editions/<id>`, showing its boxes, reading,
   contributors and sources. Anyone can open it while the edition is open to everyone;
   otherwise only those who can open the edition.
@@ -20,7 +24,7 @@ snapshots that never change.
 ## Votes
 
 Each logged-in account backs **one release per tablet**, on the Tablets page, and can change or
-withdraw it. Two kinds of account cannot vote:
+withdraw it (withdrawing works without voting rights too). Two kinds of account cannot vote:
 
 - **new accounts**, until they are a day old (accounts made before this feature count as old);
 - **accounts an admin removed voting rights from.** Their votes are kept but not counted while
@@ -89,7 +93,7 @@ Set `PUBLIC_URL` on the server for absolute links in the files; otherwise they a
 
 | Route | Does |
 |---|---|
-| `POST /box-sets/{id}/releases` `{notes?}` | release an edition (owner or manage); 201 |
+| `POST /box-sets/{id}/releases` `{version, notes?}` | release an edition (owner or manage) at the version you saw; 201, or 409 if it changed or is already released |
 | `GET /box-sets/{id}/releases` | an edition's releases, newest first |
 | `GET /editions/{release_id}` | a release with its reading and citation (the permalink) |
 | `GET /editions/{release_id}/export.{fmt}` | the release as `xml` (TEI-EpiDoc), `svg`, `png`, `csv` or `json` |

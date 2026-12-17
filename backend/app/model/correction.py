@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from backend.app.model.analysis import Box
 
-ReviewStatus = Literal["pending", "approved", "rejected"]
+# superseded: another correction of the same detected sign was approved after this one was made.
+ReviewStatus = Literal["pending", "approved", "rejected", "superseded"]
 
 
 class CatalogueSign(BaseModel):

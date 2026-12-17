@@ -47,11 +47,18 @@ async function toggle() {
   if (OPEN.value) await load()
 }
 
+function upTo(items) {
+  const newest = Math.max(0, ...items.map((item) => item.id))
+  return newest ? { up_to: newest } : {}
+}
+
 async function markRead(ids) {
   const response = await sessionFetch('/api/notifications/read', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(ids ? { ids } : {}),
+    // "Mark all read" marks only what the list shows (up to its newest id), so a notification
+    // that arrived after the list was loaded stays unread.
+    body: JSON.stringify(ids ? { ids } : upTo(ITEMS.value)),
   }).catch(() => null)
   if (!response?.ok) return
   UNREAD.value = (await response.json()).unread

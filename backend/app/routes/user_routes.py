@@ -71,8 +71,16 @@ def login(payload: UserLogin, user_data_controller: UserController, request: Req
     # Guessing passwords: at most 10 failures per account and per client address in 15 minutes.
     account = f"account:{(payload.email or payload.username or '').strip().casefold()}"
     address = f"address:{request.client.host if request.client else 'unknown'}"
-    for key in (account, address):
-        FAILED_LOGINS.check(key, "Too many failed logins. Please wait a few minutes and try again.")
+    # Every attempt is counted before the password is checked (atomically, so parallel guesses
+    # cannot all pass), and taken back when the login succeeds.
+    attempts = []
+    try:
+        for key in (account, address):
+            attempts.append((key, FAILED_LOGINS.hit(key, "Too many failed logins. Please wait a few minutes and try again.")))
+    except HTTPException:
+        for key, stamp in attempts:
+            FAILED_LOGINS.forget(key, stamp)
+        raise
     user = user_data_controller.authenticate(
         email=str(payload.email) if payload.email is not None else None,
         username=payload.username,
@@ -80,13 +88,13 @@ def login(payload: UserLogin, user_data_controller: UserController, request: Req
     )
 
     if user is None:
-        FAILED_LOGINS.record(account)
-        FAILED_LOGINS.record(address)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
 
+    for key, stamp in attempts:
+        FAILED_LOGINS.forget(key, stamp)
     token = secrets.token_urlsafe(32)
     try:
         if old_token := request.cookies.get(COOKIE_NAME):

@@ -202,7 +202,8 @@ CREATE TABLE IF NOT EXISTS sign_correction (
     proposed_sign VARCHAR(32) NULL,
     uncertain BOOLEAN NOT NULL DEFAULT FALSE,
     note VARCHAR(500) NULL,
-    status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+    -- superseded: a later correction of the same detected sign was approved (one label per sign).
+    status ENUM('pending', 'approved', 'rejected', 'superseded') NOT NULL DEFAULT 'pending',
     reviewer_id BIGINT UNSIGNED NULL,
     reviewed_at DATETIME(6) NULL,
     INDEX ix_correction_status_date (status, created_at, id),
@@ -297,7 +298,8 @@ CREATE TABLE IF NOT EXISTS edition_release (
     created_at DATETIME(6) NOT NULL,
     CONSTRAINT uq_release_number UNIQUE (set_id, number),
     INDEX ix_release_tablet (tablet_slug, created_at),
-    FOREIGN KEY (set_id) REFERENCES box_set(id) ON DELETE CASCADE,
+    -- Releases are permanent: an edition with releases cannot be deleted (migration-integrity).
+    CONSTRAINT fk_release_set FOREIGN KEY (set_id) REFERENCES box_set(id) ON DELETE RESTRICT,
     FOREIGN KEY (created_by) REFERENCES `user`(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -310,11 +312,12 @@ CREATE TABLE IF NOT EXISTS edition_vote (
     PRIMARY KEY (tablet_slug, user_id),
     INDEX ix_vote_release (release_id),
     FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
-    FOREIGN KEY (release_id) REFERENCES edition_release(id) ON DELETE CASCADE
+    CONSTRAINT fk_vote_release FOREIGN KEY (release_id) REFERENCES edition_release(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- An admin may choose a tablet's accepted edition over the vote, with a reason everyone sees.
--- Rows are kept: the current override is the latest one not cleared.
+-- Rows are kept: the current override is the one not cleared, and there is at most one per
+-- tablet (uq_override_active, on a column that is the slug while the row is active).
 CREATE TABLE IF NOT EXISTS edition_override (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     tablet_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -325,8 +328,11 @@ CREATE TABLE IF NOT EXISTS edition_override (
     cleared_at DATETIME(6) NULL,
     cleared_by BIGINT UNSIGNED NULL,
     clear_comment VARCHAR(1000) NULL,
+    active_slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin
+        GENERATED ALWAYS AS (IF(cleared_at IS NULL, tablet_slug, NULL)) STORED,
     INDEX ix_override_tablet (tablet_slug, created_at),
-    FOREIGN KEY (release_id) REFERENCES edition_release(id) ON DELETE CASCADE,
+    CONSTRAINT uq_override_active UNIQUE (active_slug),
+    CONSTRAINT fk_override_release FOREIGN KEY (release_id) REFERENCES edition_release(id) ON DELETE RESTRICT,
     FOREIGN KEY (admin_id) REFERENCES `user`(id) ON DELETE SET NULL,
     FOREIGN KEY (cleared_by) REFERENCES `user`(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -370,7 +376,9 @@ CREATE TABLE IF NOT EXISTS tablet_bookmark (
 CREATE TABLE IF NOT EXISTS notification (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
-    kind VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    -- backend/app/notifications.py KINDS (test_state_machine_integrity keeps them in step).
+    kind ENUM('share', 'comment', 'mention', 'vote', 'override', 'merge', 'voting_rights')
+        CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
     actor_id BIGINT UNSIGNED NULL,
     message VARCHAR(300) NOT NULL,
     link VARCHAR(300) NULL,
@@ -382,3 +390,32 @@ CREATE TABLE IF NOT EXISTS notification (
     FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
     FOREIGN KEY (actor_id) REFERENCES `user`(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- State-machine invariants the database enforces (migration-integrity/301). ------------------
+DROP TRIGGER IF EXISTS edition_release_no_update;
+DROP TRIGGER IF EXISTS edition_release_no_delete;
+DROP TRIGGER IF EXISTS box_set_released_stays_public;
+
+DELIMITER //
+-- A release never changes.
+CREATE TRIGGER edition_release_no_update BEFORE UPDATE ON edition_release FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Releases are permanent and cannot be changed.';
+END//
+-- Nor is it deleted, except by an operator who first runs SET @edition_release_purge = 1 in
+-- their session (e.g. a court order, or tests cleaning up their own rows).
+CREATE TRIGGER edition_release_no_delete BEFORE DELETE ON edition_release FOR EACH ROW
+BEGIN
+    IF COALESCE(@edition_release_purge, 0) <> 1 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Releases are permanent and cannot be deleted.';
+    END IF;
+END//
+-- An edition with releases stays open to everyone for at least viewing.
+CREATE TRIGGER box_set_released_stays_public BEFORE UPDATE ON box_set FOR EACH ROW
+BEGIN
+    IF NEW.everyone = 'none' AND OLD.everyone <> 'none'
+       AND EXISTS (SELECT 1 FROM edition_release WHERE set_id = NEW.id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'A released edition stays open to everyone for viewing.';
+    END IF;
+END//
+DELIMITER ;

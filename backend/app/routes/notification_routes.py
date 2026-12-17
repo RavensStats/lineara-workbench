@@ -46,6 +46,9 @@ class Unread(BaseModel):
 
 class MarkRead(BaseModel):
     ids: list[int] | None = Field(default=None, max_length=200)  # None: all of them
+    # Only notifications up to this id: the newest one shown, so "mark all read" leaves any
+    # that arrived after the list was shown unread.
+    up_to: int | None = Field(default=None, gt=0, le=2**64 - 1)
 
 
 def _item(row: dict) -> Notification:
@@ -90,9 +93,10 @@ def unread_count(user: CurrentUser, notifications: Notifications) -> Unread:
 
 @router.post("/notifications/read", response_model=Unread, responses=ERRORS)
 def mark_read(request: MarkRead, user: AuthenticatedWrite, notifications: Notifications) -> Unread:
-    """Mark some of your notifications read (`ids`), or all of them."""
+    """Mark some of your notifications read (`ids`), or all of them; `up_to` limits either to
+    notifications up to that id (send the newest one you showed)."""
     try:
-        notifications.mark_read(user.id, request.ids)
+        notifications.mark_read(user.id, request.ids, request.up_to)
         return Unread(unread=notifications.unread(user.id))
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error

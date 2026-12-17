@@ -1,7 +1,8 @@
 <script setup>
 // An edition's releases (workbench, story E): numbered snapshots that never change, which others
 // vote on and cite. Releasing also opens the edition to everyone for viewing. Unsaved changes
-// are not part of a release, so save them first.
+// are not part of a release, so save them first. The release names the version on screen, so if
+// someone else saved since, the server refuses it (409) instead of releasing unseen changes.
 import { onMounted, ref } from 'vue'
 import { sessionFetch } from '../../state/session'
 
@@ -9,6 +10,7 @@ const props = defineProps({
   setId: { type: Number, required: true },
   canRelease: { type: Boolean, default: false },
   dirty: { type: Boolean, default: false },
+  version: { type: Number, required: true },
 })
 const emit = defineEmits(['released'])
 
@@ -31,7 +33,7 @@ async function release() {
     const response = await sessionFetch(`/api/box-sets/${props.setId}/releases`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notes: NOTES.value.trim() || null }),
+      body: JSON.stringify({ version: props.version, notes: NOTES.value.trim() || null }),
     })
     const body = await response.json().catch(() => null)
     if (!response.ok)

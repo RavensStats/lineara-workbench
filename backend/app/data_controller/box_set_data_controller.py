@@ -4,11 +4,11 @@ import json
 from datetime import datetime, timezone
 from typing import Callable
 
-from mysql.connector.errorcode import ER_DUP_ENTRY, ER_NO_REFERENCED_ROW_2
+from mysql.connector.errorcode import ER_DUP_ENTRY, ER_NO_REFERENCED_ROW_2, ER_ROW_IS_REFERENCED_2
 from mysql.connector.errors import IntegrityError
 
 from backend.app.box_edits import GEOMETRY, Step, marks_of, plan, plan_revert, state
-from backend.app.data_controller.data_controller import DataController
+from backend.app.data_controller.data_controller import Conflict, DataController
 from backend.app.model.box_set import Change
 
 BOX_COLUMNS = (
@@ -17,6 +17,10 @@ BOX_COLUMNS = (
     "source_version, source_author_id, marks"
 )
 MAX_VERSIONS = 100  # copies listed per tablet
+
+
+class Released(Conflict):
+    """The edition has releases, so it cannot be deleted or made private."""
 
 
 class StaleVersion(Exception):
@@ -307,7 +311,19 @@ class BoxSetDataController(DataController):
         )
 
     def set_everyone(self, set_id: int, level: str) -> None:
-        self._rows("UPDATE box_set SET everyone = %s WHERE id = %s", (level, set_id), fetch=False)
+        """Raises Released when `level` is none and the copy is an edition with releases: a
+        release stays open to everyone for viewing, so its votes, the override on it and its
+        permalink keep working (a trigger in the database enforces the same rule)."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                # The same row lock as create_release, so a release and this change serialise.
+                cursor.execute("SELECT id FROM box_set WHERE id = %s FOR UPDATE", (set_id,))
+                if level == "none" and self._released(cursor, set_id):
+                    raise Released()
+                cursor.execute("UPDATE box_set SET everyone = %s WHERE id = %s", (level, set_id))
+            finally:
+                cursor.close()
 
     def shared_with(self, user_id: int, limit: int) -> list[dict]:
         """Other people's copies the user can open: shared with them, or with everyone. Newest change first."""
@@ -486,7 +502,29 @@ class BoxSetDataController(DataController):
         return rows
 
     def delete(self, set_id: int) -> None:
-        self._rows("DELETE FROM box_set WHERE id = %s", (set_id,), fetch=False)
+        """Raises Released when the copy is an edition with releases: releases are permanent
+        (votes, citations and the override point at them). The foreign keys refuse it too."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT id FROM box_set WHERE id = %s FOR UPDATE", (set_id,))
+                if self._released(cursor, set_id):
+                    raise Released()
+                try:
+                    cursor.execute("DELETE FROM box_set WHERE id = %s", (set_id,))
+                except IntegrityError as error:
+                    if error.errno == ER_ROW_IS_REFERENCED_2:
+                        raise Released() from error
+                    raise
+            finally:
+                cursor.close()
+
+    @staticmethod
+    def _released(cursor, set_id: int) -> bool:
+        cursor.execute(
+            "SELECT 1 AS released FROM edition_release WHERE set_id = %s LIMIT 1", (set_id,)
+        )
+        return cursor.fetchone() is not None
 
     def image(self, set_id: int) -> tuple[str, str] | None:
         """Storage key and format of the copy's image (an upload's kept image)."""

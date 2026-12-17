@@ -347,7 +347,7 @@ def test_a_review_that_changes_nothing_says_why(monkeypatch, author, expected):
     cursor = fake_connection(monkeypatch, {**ROW, "author_id": author}, rowcount=0)
     with pytest.raises(expected):
         CorrectionDataController().review(9, 7, "approved")
-    assert "author_id <> %s" in cursor.queries[0]
+    assert any("author_id <> %s" in query for query in cursor.queries)
 
 
 def test_export_gives_pixel_boxes_like_the_training_annotations(monkeypatch):

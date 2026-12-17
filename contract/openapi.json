@@ -3301,6 +3301,19 @@
               }
             ],
             "title": "Ids"
+          },
+          "up_to": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.8446744073709552e+19,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up To"
           }
         },
         "title": "MarkRead",
@@ -3981,8 +3994,17 @@
               }
             ],
             "title": "Notes"
+          },
+          "version": {
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
+        "required": [
+          "version"
+        ],
         "title": "ReleaseCreate",
         "type": "object"
       },
@@ -4668,7 +4690,8 @@
             "enum": [
               "pending",
               "approved",
-              "rejected"
+              "rejected",
+              "superseded"
             ],
             "title": "Status",
             "type": "string"
@@ -6222,7 +6245,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -6346,7 +6369,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -6941,7 +6964,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7046,7 +7069,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7150,7 +7173,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7265,7 +7288,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7380,7 +7403,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7406,7 +7429,7 @@
     },
     "/box-sets/{set_id}": {
       "delete": {
-        "description": "Throw the copy away, with its history and shares. The analysis itself stays.",
+        "description": "Throw the copy away, with its history and shares. The analysis itself stays. An edition\nwith releases cannot be deleted (409): its releases are permanent, because votes, citations\nand the accepted edition point at them.",
         "operationId": "delete_box_set_box_sets__set_id__delete",
         "parameters": [
           {
@@ -7470,6 +7493,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -7690,7 +7723,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7947,7 +7980,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8184,7 +8217,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8319,7 +8352,7 @@
     },
     "/box-sets/{set_id}/everyone": {
       "put": {
-        "description": "Every logged-in user's level on the copy: none, view, comment or edit.",
+        "description": "Every logged-in user's level on the copy: none, view, comment or edit. A released edition\nstays open to everyone for at least viewing (409 for none), so its releases, the votes on\nthem and their permalinks never disappear.",
         "operationId": "share_with_everyone_box_sets__set_id__everyone_put",
         "parameters": [
           {
@@ -8400,6 +8433,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -8600,7 +8643,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8624,7 +8667,7 @@
         ]
       },
       "post": {
-        "description": "Release your edition as it is now: a numbered snapshot others can vote on and cite. Needs the\nowner or manage level; only editions (merged copies) can be released.",
+        "description": "Release your edition: a numbered snapshot others can vote on and cite. Needs the owner or\nmanage level; only editions (merged copies) can be released. `version` is the version you\nreviewed: if someone saved since, the answer is 409 and nothing is released, so a release is\nalways what its releaser saw. Releasing a version that is already released is also a 409.",
         "operationId": "release_edition_box_sets__set_id__releases_post",
         "parameters": [
           {
@@ -8724,7 +8767,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8840,7 +8883,7 @@
     },
     "/box-sets/{set_id}/shares/{user_id}": {
       "delete": {
-        "description": "Stop sharing the copy with someone. Anyone may also remove their own access.",
+        "description": "Stop sharing the copy with someone. Anyone may also remove their own access.\n\nThis removes the person's own share only. Their level is the higher of their share and the\ncopy's level for everyone, so if everyone may view, comment or edit, they keep that level:\nthe share dialog warns about it. Removing a share that does not exist\nis not an error (204), so the request can be repeated safely.",
         "operationId": "unshare_box_sets__set_id__shares__user_id__delete",
         "parameters": [
           {
@@ -9982,7 +10025,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -10236,7 +10279,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -10268,7 +10311,8 @@
               "enum": [
                 "pending",
                 "approved",
-                "rejected"
+                "rejected",
+                "superseded"
               ],
               "title": "Status",
               "type": "string"
@@ -10640,7 +10684,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -10751,7 +10795,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -10915,7 +10959,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Characters",
@@ -10988,7 +11032,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11055,7 +11099,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "422": {
             "content": {
@@ -11065,7 +11109,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "429": {
             "content": {
@@ -11266,7 +11310,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11505,7 +11549,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "422": {
             "content": {
@@ -11515,7 +11559,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11685,7 +11729,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11711,7 +11755,7 @@
     },
     "/notifications/read": {
       "post": {
-        "description": "Mark some of your notifications read (`ids`), or all of them.",
+        "description": "Mark some of your notifications read (`ids`), or all of them; `up_to` limits either to\nnotifications up to that id (send the newest one you showed).",
         "operationId": "mark_read_notifications_read_post",
         "parameters": [
           {
@@ -11780,7 +11824,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11846,7 +11890,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11929,7 +11973,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12026,7 +12070,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12109,7 +12153,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12192,7 +12236,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12725,7 +12769,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12851,7 +12895,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12977,7 +13021,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13077,7 +13121,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13196,7 +13240,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13516,7 +13560,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13537,6 +13581,7 @@
     },
     "/tablets/{slug}/vote": {
       "delete": {
+        "description": "Withdraw your vote for this tablet. Allowed without voting rights too: a vote that is not\ncounted can still be taken back.",
         "operationId": "withdraw_vote_tablets__slug__vote_delete",
         "parameters": [
           {
@@ -13626,7 +13671,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13750,7 +13795,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
