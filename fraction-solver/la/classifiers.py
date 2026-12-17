@@ -31,7 +31,7 @@ def is_torchvision(path: str | Path) -> bool:
     import torch
 
     try:
-        ckpt = torch.load(str(path), map_location="cpu", weights_only=False)
+        ckpt = torch.load(str(path), map_location="cpu", weights_only=True)
     except Exception:  # noqa: BLE001 - not a torch pickle we can read: leave it to Ultralytics
         return False
     return isinstance(ckpt, dict) and {"arch", "classes", "state"} <= set(ckpt)
@@ -69,7 +69,7 @@ class TorchvisionClassifier:
         import torchvision
         from torchvision import transforms as T
 
-        ckpt = torch.load(str(path), map_location="cpu", weights_only=False)
+        ckpt = torch.load(str(path), map_location="cpu", weights_only=True)
         self.arch = ckpt["arch"]
         self.names = dict(enumerate(ckpt["classes"]))
         model = _replace_head(

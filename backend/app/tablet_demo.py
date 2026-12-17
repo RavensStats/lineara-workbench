@@ -12,6 +12,7 @@ import json
 import os
 import sys
 from base64 import b64encode
+from contextlib import contextmanager
 from functools import lru_cache
 from math import ceil
 from pathlib import Path
@@ -21,6 +22,10 @@ from ultralytics.engine.results import Results
 import cv2
 import numpy as np
 import torch
+
+from backend.app.model_integrity import harden_ultralytics, verify
+
+harden_ultralytics()
 
 ROOT = Path(__file__).resolve().parents[2]
 HT13_IMAGE = Path(__file__).resolve().parent / "static" / "ht13.webp"
@@ -40,6 +45,29 @@ INFERENCE_LOCK = Lock()
 # instead of ~0.7 s with 2. Set in each inference call, not once: the thread
 # count is per OS thread, and FastAPI runs routes in worker threads.
 INFERENCE_THREADS = int(os.getenv("INFERENCE_THREADS", "2"))
+# How long a request waits for the reader while another request uses it, before it is refused
+# with ReaderBusy (503). Waiting requests hold one of the server's worker threads, so a queue
+# that never gives up lets a burst of requests stall every other endpoint.
+INFERENCE_WAIT_SECONDS = float(os.getenv("INFERENCE_WAIT_SECONDS", "5"))
+# The neighbour bank may only embed with the classifier itself: other backbones download code or
+# weights at run time (torch.hub, torchvision), which the manifest cannot pin.
+ALLOWED_BACKBONES = frozenset({"yolo"})
+
+
+class ReaderBusy(RuntimeError):
+    """The reader is working for another request; this one was refused rather than queued."""
+
+
+@contextmanager
+def inference_slot(wait: float | None = None):
+    """Hold INFERENCE_LOCK, waiting at most `wait` seconds (INFERENCE_WAIT_SECONDS by default)."""
+    if not INFERENCE_LOCK.acquire(timeout=INFERENCE_WAIT_SECONDS if wait is None else wait):
+        raise ReaderBusy("The reader is busy. Please try again in a moment.")
+    try:
+        torch.set_num_threads(INFERENCE_THREADS)
+        yield
+    finally:
+        INFERENCE_LOCK.release()
 
 
 @lru_cache(maxsize=2)
@@ -49,6 +77,7 @@ def _load_model(weights: str, modified_ns: int) -> YOLO:
 
 
 def _model(weights: Path) -> YOLO:
+    verify(weights)  # pinned in scripts/release_manifest.json, or refused before unpickling
     return _load_model(str(weights.resolve()), weights.stat().st_mtime_ns)
 
 
@@ -90,7 +119,7 @@ def _sign_catalogue(path: str, modified_ns: int) -> dict:
 def sign_catalogue(weights: Path) -> dict:
     """Sign ID -> {name, roles, ...}; empty when the file is missing (IDs are shown as they are)."""
     path = weights.with_suffix(".json")
-    return _sign_catalogue(str(path), path.stat().st_mtime_ns) if path.is_file() else {}
+    return _sign_catalogue(str(verify(path)), path.stat().st_mtime_ns) if path.is_file() else {}
 
 
 def read_image(source: Path | np.ndarray, confidence: float = 0.25):
@@ -99,8 +128,7 @@ def read_image(source: Path | np.ndarray, confidence: float = 0.25):
     """
     weights, imgsz, _trained = active_weights()
     # YOLO's predictor is mutable: serialize calls sharing the cached model.
-    with INFERENCE_LOCK:
-        torch.set_num_threads(INFERENCE_THREADS)
+    with inference_slot():
         model = _model(weights)
         return model.predict(
             source=source if isinstance(source, np.ndarray) else str(source), imgsz=imgsz,
@@ -130,8 +158,7 @@ def name_signs(result) -> list[list[dict]] | None:
 
     boxes = [tuple(b) for b in result.boxes.xyxy.tolist()]
     catalogue = sign_catalogue(weights)
-    with INFERENCE_LOCK:
-        torch.set_num_threads(INFERENCE_THREADS)
+    with inference_slot():
         extra = refinements(weights)
         options = {} if extra is None else {"tta": extra["tta"], "bank": extra["bank"], "comparer": extra["comparer"],
                                             "real_counts": extra["counts"], "prior": extra["prior"]}
@@ -158,9 +185,11 @@ def _load_refinements(config_path: str, modified_ns: int, classifier_path: str) 
     out = {"version": config.get("version"), "tta": bool(config.get("tta")), "bank": None,
            "comparer": None, "prior": 0.0, "counts": {}}
     knn = config.get("knn")
+    if knn and knn.get("backbone", "yolo") not in ALLOWED_BACKBONES:
+        raise RuntimeError(f"Reader: backbone {knn.get('backbone')!r} is not allowed (only yolo)")
     if knn and (folder / knn["bank"]).is_file():
-        data = np.load(folder / knn["bank"], allow_pickle=False)
-        embed = embeddings.embedder(knn.get("backbone", "yolo"), _model(Path(classifier_path)))
+        data = np.load(verify(folder / knn["bank"]), allow_pickle=False)
+        embed = embeddings.embedder("yolo", _model(Path(classifier_path)))
         out["bank"] = reader.NeighbourBank(embed, data["signs"], data["vectors"],
                                            weight=knn["weight"], temperature=knn["temperature"])
         if config.get("prior"):
@@ -171,7 +200,7 @@ def _load_refinements(config_path: str, modified_ns: int, classifier_path: str) 
     if comparer and (folder / comparer["weights"]).is_file():
         from la.comparer import Comparer
         options = {k: v for k, v in comparer.items() if k != "weights"}
-        out["comparer"] = Comparer.load(folder / comparer["weights"], device="cpu", **options)
+        out["comparer"] = Comparer.load(verify(folder / comparer["weights"]), device="cpu", **options)
     elif comparer:
         print(f"Reader: comparer {comparer['weights']} missing, skipped", file=sys.stderr)
     return out
@@ -181,6 +210,7 @@ def refinements(classifier: Path) -> dict | None:
     """The installed naming refinements, or None for the plain classifier."""
     if not READER_CONFIG.is_file():
         return None
+    verify(READER_CONFIG)  # it chooses which code embeds crops, so it is pinned like the weights
     return _load_refinements(str(READER_CONFIG), READER_CONFIG.stat().st_mtime_ns, str(classifier.resolve()))
 
 
@@ -203,10 +233,52 @@ def annotate_ht13(image_path: Path = HT13_IMAGE, confidence: float = 0.25) -> by
     return png.tobytes()
 
 
+# The public HT13 demo always reads the same image, so each answer is computed once per model
+# and confidence step and then served from memory: anonymous requests cannot queue up readings.
+CONFIDENCE_STEP = 0.05
+_DEMO_CACHE: dict[tuple, object] = {}
+_DEMO_CACHE_LOCK = Lock()
+
+
+def snap_confidence(confidence: float) -> float:
+    """The nearest multiple of CONFIDENCE_STEP, at least one step and at most 1."""
+    steps = max(1, round(confidence / CONFIDENCE_STEP))
+    return min(1.0, round(steps * CONFIDENCE_STEP, 2))
+
+
+def clear_demo_cache() -> None:
+    with _DEMO_CACHE_LOCK:
+        _DEMO_CACHE.clear()
+
+
+def _demo(kind: str, confidence: float, compute):
+    snapped = snap_confidence(confidence)
+    key = (kind, snapped, model_version(), HT13_IMAGE.stat().st_mtime_ns if HT13_IMAGE.is_file() else 0)
+    with _DEMO_CACHE_LOCK:
+        if key in _DEMO_CACHE:
+            return _DEMO_CACHE[key]
+    value = compute(snapped)
+    with _DEMO_CACHE_LOCK:
+        if len(_DEMO_CACHE) >= 64:  # 20 steps x 2 kinds, plus room for a model update
+            _DEMO_CACHE.clear()
+        _DEMO_CACHE[key] = value
+    return value
+
+
+def demo_png(confidence: float = 0.25) -> bytes:
+    """The annotated HT13 PNG for the demo, cached per model and confidence step."""
+    return _demo("png", confidence, lambda snapped: annotate_ht13(confidence=snapped))
+
+
+def demo_predictions(confidence: float = 0.25) -> dict:
+    """The HT13 predictions for the demo, cached per model and confidence step."""
+    return _demo("json", confidence, lambda snapped: ht13_predictions(confidence=snapped))
+
+
 def warm_up() -> None:
     """Load every model once by reading HT13, so the first real request is fast."""
     try:
-        ht13_predictions()
+        demo_predictions()
     except Exception as error:  # noqa: BLE001 - a failed warm-up only means a slower first request
         print(f"Model warm-up skipped: {error}", file=sys.stderr)
 

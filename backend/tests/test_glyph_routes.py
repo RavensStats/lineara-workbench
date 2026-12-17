@@ -341,20 +341,44 @@ def test_thumbnail_highlights_the_box_and_validates_paths(client, tmp_path, monk
     assert response.status_code == 200 and response.headers["content-type"] == "image/png"
     assert "max-age" in response.headers["cache-control"]
     thumb = Image.open(BytesIO(response.content)).convert("RGB")
-    assert thumb.size == (200, 100)
-    assert thumb.getpixel((199, 99)) == (
+    assert thumb.size == (240, 120)  # 200 is rounded up to the next cached width
+    assert thumb.getpixel((239, 119)) == (
         255,
         255,
         255,
     )  # transparent background composited on white
-    assert thumb.getpixel((30, 9)) == (220, 38, 38)  # top edge of the box at y=0.1, x from 0.1
+    assert thumb.getpixel((30, 10)) == (220, 38, 38)  # top edge of the box at y=0.1, x from 0.1
     plain = Image.open(
         BytesIO(client.get("/tablets/HT-1/thumbnail.png", params={"width": 200}).content)
     ).convert("RGB")
-    assert plain.getpixel((30, 9)) == (255, 255, 255)
+    assert plain.getpixel((30, 10)) == (255, 255, 255)
     assert client.get("/tablets/HT-9/thumbnail.png").status_code == 404
     assert client.get("/tablets/HT-1/thumbnail.png", params={"width": 5000}).status_code == 422
     assert client.get("/tablets/..%2F..%2Fsecret/thumbnail.png").status_code in (404, 422)
+
+
+def test_thumbnail_widths_snap_to_a_few_cached_renderings(client, tmp_path, monkeypatch):
+    path = tmp_path / "tracing.png"
+    Image.new("RGBA", (1000, 500), (0, 0, 0, 0)).save(path)
+    monkeypatch.setattr(glyph_index, "tracing_path", lambda slug: path)
+    glyph_routes._thumbnail.cache_clear()
+    widths = {}
+    for width in (64, 121, 239, 240, 241, 333, 480, 481, 700, 960):
+        body = client.get("/tablets/HT-1/thumbnail.png", params={"width": width}).content
+        widths[width] = Image.open(BytesIO(body)).size[0]
+    assert widths == {
+        64: 120,
+        121: 240,
+        239: 240,
+        240: 240,
+        241: 480,
+        333: 480,
+        480: 480,
+        481: 960,
+        700: 960,
+        960: 960,
+    }
+    assert glyph_routes._thumbnail.cache_info().currsize == 4  # ten widths, four renderings
 
 
 def test_failed_target_insert_rolls_back_and_commits_nothing(client, connection):

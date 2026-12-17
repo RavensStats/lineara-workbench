@@ -66,6 +66,8 @@ def problems(app, controller: PreflightDataController) -> list[str]:
             "SIGN_REVIEWERS lists names that are not user ids or emails "
             f"({', '.join(sorted(names))}); list reviewers by id or email."
         )
+    if os.getenv("MODEL_INTEGRITY", "").strip().lower() == "off":
+        found.append("MODEL_INTEGRITY=off: model files would load without their pinned SHA-256.")
     if app.docs_url or app.redoc_url or app.openapi_url:
         found.append("The API docs (/docs, /redoc, /openapi.json) are enabled.")
     try:

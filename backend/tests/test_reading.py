@@ -82,30 +82,22 @@ def test_reading_reports_an_error_the_integer_check_misses(corpus):
     assert section["means"]
 
 
-def test_uncached_tablet_is_fetched_once_into_the_cache(corpus, monkeypatch):
+@pytest.mark.parametrize("path", ["reading", "fraction-signs", "signs/1.png"])
+def test_a_tablet_outside_the_downloaded_corpus_is_not_fetched(corpus, monkeypatch, path):
     calls = []
-
-    def fake_get(url, timeout=30.0, retries=3):
-        calls.append(url)
-        return json.dumps(document("HT-92", total=8)).encode()
-
-    monkeypatch.setattr(fetch, "_get", fake_get)
+    monkeypatch.setattr(fetch, "_get", lambda *args, **kwargs: calls.append(args))
     with TestClient(app) as client:
-        assert client.get("/tablets/HT-92/reading").status_code == 200
-        assert client.get("/tablets/HT-92/reading").status_code == 200
-    assert calls == ["https://lineara.eu/documents/HT-92/data.json"]
-    assert (corpus / "HT-92.json").exists()
+        response = client.get(f"/tablets/HT-92/{path}")
+    assert response.status_code == 404
+    assert calls == []  # only the admin's corpus download talks to lineara.eu
+    assert not (corpus / "HT-92.json").exists()
 
 
-def test_unreachable_lineara_is_reported_not_crashed(corpus, monkeypatch):
-    def offline(url, timeout=30.0, retries=3):
-        raise OSError("offline")
-
-    monkeypatch.setattr(fetch, "_get", offline)
+def test_overlong_tablet_ids_are_refused_before_any_lookup(corpus):
     with TestClient(app) as client:
-        response = client.get("/tablets/HT-93/reading")
-    assert response.status_code == 503
-    assert not (corpus / "HT-93.json").exists()
+        assert client.get(f"/tablets/{'A' * 65}/reading").status_code == 422
+    with pytest.raises(ValueError):
+        reading.load_document("A" * 65)
 
 
 @pytest.mark.parametrize("slug", ["..", "HT_13", "HT-13-", "a b"])
