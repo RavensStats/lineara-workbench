@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import CommunityView from '../views/CommunityView.vue'
 import DiscussionView from '../views/DiscussionView.vue'
 import ProfileView from '../views/ProfileView.vue'
 import { acceptSession, forgetSession, sessionUser } from '../state/session'
@@ -156,6 +157,24 @@ it('offers to log in when the community is for members only', async () => {
   await render(DiscussionView, '/community/3', discussionRoutes)
   expect(wrapper.get('[role="alert"]').text()).toBe('Log in to read the community pages.')
   expect(wrapper.get('a[href="/login?redirect=/community/3"]').text()).toBe('Log in')
+})
+
+it('asks visitors to log in on the community list when it is for members only', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({
+      ok: false,
+      status: 401,
+      json: async () => ({ detail: 'Log in to read the community pages.' }),
+    })),
+  )
+  await render(CommunityView, '/community', [
+    { path: '/community', component: CommunityView },
+    { path: '/login', component: { template: '<p>Login</p>' } },
+  ])
+  expect(wrapper.get('[role="alert"]').text()).toBe('Log in to read the community pages.')
+  expect(wrapper.get('a[href="/login?redirect=/community"]').text()).toBe('Log in')
+  expect(wrapper.findAll('button').some((b) => b.text() === 'Try again')).toBe(false)
 })
 
 const profileRoutes = [

@@ -11,6 +11,8 @@ const loaded = ref(false)
 const loading = ref(false)
 const waitingForSearch = ref(false)
 const error = ref('')
+// COMMUNITY_VISIBILITY=members: visitors are asked to log in instead of retrying.
+const loginNeeded = ref(false)
 const route = useRoute()
 function routeSearch() {
   const values = route?.query || {}
@@ -87,8 +89,10 @@ async function loadNextPage() {
     nextCursor.value = page.next_cursor
     loaded.value = true
   } catch (failure) {
-    if (requestGeneration === generation && !controller.signal.aborted)
+    if (requestGeneration === generation && !controller.signal.aborted) {
       error.value = failure.message
+      loginNeeded.value = failure.status === 401
+    }
   } finally {
     if (requestGeneration === generation) {
       loading.value = false
@@ -278,8 +282,14 @@ onBeforeUnmount(() => {
       :label="waitingForSearch ? 'Searching discussions…' : 'Loading discussions…'"
     />
     <p v-if="error" role="alert" class="mt-6 text-conf-low">{{ error }}</p>
+    <RouterLink
+      v-if="error && loginNeeded"
+      :to="{ path: '/login', query: { redirect: route.fullPath } }"
+      class="mt-4 inline-block underline"
+      >Log in</RouterLink
+    >
     <button
-      v-if="error || nextCursor"
+      v-else-if="error || nextCursor"
       type="button"
       :disabled="busy"
       class="mt-6 rounded bg-bar px-6 py-2 disabled:opacity-50"
