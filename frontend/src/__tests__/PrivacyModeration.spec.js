@@ -199,13 +199,15 @@ it('deletes the account only with the password and an explicit confirmation', as
     .findAll('button')
     .find((b) => b.text() === 'Delete my account…')
     .trigger('click')
+  // The profile also has the change-password form: work inside the deletion section.
+  const section = () => wrapper.get('[aria-labelledby="delete-account-title"]')
   const submit = wrapper.findAll('button').find((b) => b.text() === 'Delete my account')
-  await wrapper.get('input[type="password"]').setValue('wrong')
+  await section().get('input[type="password"]').setValue('wrong')
   expect(submit.attributes('disabled')).toBeDefined()
-  await wrapper.get('input[type="checkbox"]').setValue(true)
-  await wrapper.get('form').trigger('submit')
+  await section().get('input[type="checkbox"]').setValue(true)
+  await section().get('form').trigger('submit')
   await flushPromises()
-  expect(wrapper.get('[role="alert"]').text()).toBe('The password is not correct.')
+  expect(section().get('[role="alert"]').text()).toBe('The password is not correct.')
   expect(fetch).toHaveBeenCalledWith(
     '/api/users/me',
     expect.objectContaining({
@@ -215,8 +217,8 @@ it('deletes the account only with the password and an explicit confirmation', as
     }),
   )
   answer = { ok: true, status: 204, json: async () => null }
-  await wrapper.get('input[type="password"]').setValue('right')
-  await wrapper.get('form').trigger('submit')
+  await section().get('input[type="password"]').setValue('right')
+  await section().get('form').trigger('submit')
   await flushPromises()
   expect(router.currentRoute.value.fullPath).toBe('/?account=deleted')
   expect(sessionUser.value).toBe(null)

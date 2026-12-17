@@ -13,6 +13,7 @@ from backend.app.data_controller.glyph_data_controller import GlyphDataControlle
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.image_storage import image_path
 from backend.app.main import app
+from backend.tests.mysql_fixtures import remove
 from backend.tests.test_history import png, result
 
 pytestmark = [
@@ -148,7 +149,9 @@ def test_privacy_and_moderation_end_to_end(monkeypatch):
                 "merged_from": [],
                 "contributors": [other_id, owner_id],
             }
-            release_id = EditionDataController().create_release(set_id, owner_id, snapshot)
+            release_id = EditionDataController().create_release(
+                set_id, owner_id, 0, lambda: snapshot
+            )
             assert EditionDataController().release(release_id)["contributors"] == sorted(
                 [f"privacy-{name}-0", f"privacy-{name}-1"]
             )
@@ -198,5 +201,4 @@ def test_privacy_and_moderation_end_to_end(monkeypatch):
         if ids:
             placeholders = ", ".join(["%s"] * len(ids))
             sql(f"DELETE FROM moderation_action WHERE actor_id IN ({placeholders})", tuple(ids))
-            for identifier in ids:
-                sql("DELETE FROM `user` WHERE id = %s", (identifier,))
+            remove(ids)  # releases are permanent: the fixtures' purge switch removes them
