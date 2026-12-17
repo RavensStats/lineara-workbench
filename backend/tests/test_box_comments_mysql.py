@@ -31,7 +31,7 @@ def test_comments_are_posted_listed_moderated_and_deleted_with_the_copy(monkeypa
             payload = {
                 "username": f"note{name}{index}",
                 "email": f"note-{name}-{index}@ase3.com",
-                "password": "secret",
+                "password": "secret-password",
             }
             users.append(client.post("/users/register", json=payload).json()["id"])
             client.headers["X-CSRF-Token"] = client.post("/users/login", json=payload).json()[

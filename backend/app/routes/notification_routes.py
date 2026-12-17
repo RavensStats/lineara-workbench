@@ -25,7 +25,16 @@ Notifications = Annotated[NotificationDataController, Depends(get_notification_d
 
 class Notification(BaseModel):
     id: int
-    kind: Literal["share", "comment", "mention", "vote", "override", "merge", "voting_rights"]
+    kind: Literal[
+        "share",
+        "comment",
+        "mention",
+        "vote",
+        "override",
+        "merge",
+        "voting_rights",
+        "invite_request",
+    ]
     actor: str | None  # who did it (None if their account was deleted)
     message: str
     link: str | None  # where to look, a page of this app

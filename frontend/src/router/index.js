@@ -49,6 +49,8 @@ const routes = [
     name: 'signup',
     component: () => import('../views/SignupView.vue'),
   },
+  // Invite links (invite-only sign-up) say /register?invite=…: the sign-up page, which reads it.
+  { path: '/register', name: 'register', component: () => import('../views/SignupView.vue') },
   {
     path: '/profile',
     name: 'profile',

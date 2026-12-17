@@ -12,7 +12,16 @@ from datetime import datetime, timezone
 from backend.app.data_controller.data_controller import DataController
 
 log = logging.getLogger(__name__)
-KINDS = ("share", "comment", "mention", "vote", "override", "merge", "voting_rights")
+KINDS = (
+    "share",
+    "comment",
+    "mention",
+    "vote",
+    "override",
+    "merge",
+    "voting_rights",
+    "invite_request",
+)
 MAX_MESSAGE = 300
 
 

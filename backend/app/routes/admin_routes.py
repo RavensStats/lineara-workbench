@@ -1,20 +1,31 @@
-"""Admin page: find users and grant or remove the admin and reviewer roles, and export corrections (#87)."""
+"""Admin page: find users and grant or remove the admin and reviewer roles, export corrections (#87),
+and decide invite requests and manage invite links (invite-only sign-up)."""
 
 import os
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Response
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from mysql.connector import Error as DatabaseError
 
-from backend.app import training_export
+from backend.app import invites, training_export
 from backend.app.auth import Admin, AdminWrite, reviewer_from_env
 from backend.app.data_controller.correction_data_controller import CorrectionDataController
 from backend.app.data_controller.user_data_controller import LastAdmin, UserDataController
+from backend.app.invites import InviteDataController
 from backend.app.training_export import ExportDataController
 from backend.app.model.analysis import ApiError
+from backend.app.model.invite import (
+    AdminInvite,
+    AdminInvitePage,
+    AdminInviteRequest,
+    AdminInviteRequestPage,
+    InviteCreate,
+    InviteDecision,
+    InviteLink,
+)
 from backend.app.model.user import AdminUser, AdminUserPage, RoleUpdate
 from backend.app.routes.edition_routes import (
     Editions,
@@ -157,3 +168,175 @@ def export_corrections_zip(
         headers={"Cache-Control": "no-store"},
         background=BackgroundTask(os.remove, path),
     )
+
+
+# Invite-only sign-up: requests waiting for a decision, and invite links.
+
+
+def get_invite_data_controller() -> InviteDataController:
+    return InviteDataController()
+
+
+InviteController = Annotated[InviteDataController, Depends(get_invite_data_controller)]
+INVITES_UNAVAILABLE = "Invite storage is unavailable."
+
+
+def _invite_status(row: dict) -> str:
+    if row.get("used_at"):
+        return "used"
+    if row.get("revoked_at"):
+        return "revoked"
+    expires = row["expires_at"]
+    return "expired" if expires <= datetime.now(timezone.utc).replace(tzinfo=None) else "active"
+
+
+def _utc(stamp: datetime | None) -> datetime | None:
+    return stamp.replace(tzinfo=timezone.utc) if stamp else None
+
+
+def _admin_invite(row: dict) -> AdminInvite:
+    return AdminInvite(
+        id=row["id"],
+        email=row["email"],
+        status=_invite_status(row),
+        created_by=row.get("created_by"),
+        created_at=_utc(row["created_at"]),
+        expires_at=_utc(row["expires_at"]),
+        used_at=_utc(row.get("used_at")),
+        used_by=row.get("used_by"),
+        revoked_at=_utc(row.get("revoked_at")),
+        request_id=row.get("request_id"),
+    )
+
+
+def _admin_request(row: dict) -> AdminInviteRequest:
+    return AdminInviteRequest(
+        id=row["id"],
+        name=row["name"],
+        email=row["email"],
+        reason=row["reason"],
+        status=row["status"],
+        created_at=_utc(row["created_at"]),
+        decided_at=_utc(row.get("decided_at")),
+        decided_by=row.get("decided_by"),
+    )
+
+
+def _link(row: dict, token: str, background: BackgroundTasks, admin) -> InviteLink:
+    background.add_task(invites.send_invite_email, row["email"], token)
+    return InviteLink(
+        invite=_admin_invite({**row, "created_by": admin.username}),
+        link=invites.invite_link(token),
+        emailed=invites.smtp_configured(),
+    )
+
+
+@router.get("/invite-requests", response_model=AdminInviteRequestPage, responses=DENIED)
+def list_invite_requests(
+    _admin: Admin,
+    controller: InviteController,
+    status: Literal["pending", "approved", "rejected"] = "pending",
+    limit: Annotated[int, Query(ge=1, le=200)] = 200,
+) -> AdminInviteRequestPage:
+    """Requests with this status: pending ones oldest first, decided ones newest first."""
+    try:
+        rows = controller.requests(status, limit)
+    except DatabaseError as error:
+        raise HTTPException(503, INVITES_UNAVAILABLE) from error
+    return AdminInviteRequestPage(items=[_admin_request(row) for row in rows])
+
+
+def _decide(
+    request_id: int, approve: bool, admin, controller: InviteDataController, background
+) -> InviteDecision:
+    try:
+        row, invite, token = controller.decide(request_id, admin.id, approve)
+    except DatabaseError as error:
+        raise HTTPException(503, INVITES_UNAVAILABLE) from error
+    if row is None:
+        raise HTTPException(404, "Request not found.")
+    if not row["changed"]:
+        raise HTTPException(409, f"This request was already {row['status']}.")
+    decided = _admin_request({**row, "decided_by": admin.username})
+    if invite is None:
+        return InviteDecision(request=decided)
+    return InviteDecision(request=decided, invite=_link(invite, token, background, admin))
+
+
+DECISION_ERRORS = {**DENIED, 404: {"model": ApiError}, 409: {"model": ApiError}}
+
+
+@router.post(
+    "/invite-requests/{request_id}/approve",
+    response_model=InviteDecision,
+    responses=DECISION_ERRORS,
+)
+def approve_invite_request(
+    request_id: Identifier,
+    admin: AdminWrite,
+    controller: InviteController,
+    background: BackgroundTasks,
+) -> InviteDecision:
+    """Approve a pending request: makes an invite for its email and returns the link (shown once)."""
+    return _decide(request_id, True, admin, controller, background)
+
+
+@router.post(
+    "/invite-requests/{request_id}/reject", response_model=InviteDecision, responses=DECISION_ERRORS
+)
+def reject_invite_request(
+    request_id: Identifier,
+    admin: AdminWrite,
+    controller: InviteController,
+    background: BackgroundTasks,
+) -> InviteDecision:
+    return _decide(request_id, False, admin, controller, background)
+
+
+@router.get("/invites", response_model=AdminInvitePage, responses=DENIED)
+def list_invites(
+    _admin: Admin,
+    controller: InviteController,
+    status: Literal["active", "used", "revoked", "expired"] = "active",
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> AdminInvitePage:
+    """Invites in this state, newest first."""
+    try:
+        rows = controller.invites(status, limit)
+    except DatabaseError as error:
+        raise HTTPException(503, INVITES_UNAVAILABLE) from error
+    return AdminInvitePage(items=[_admin_invite(row) for row in rows])
+
+
+@router.post("/invites", response_model=InviteLink, status_code=201, responses=DENIED)
+def create_invite(
+    payload: InviteCreate,
+    admin: AdminWrite,
+    controller: InviteController,
+    background: BackgroundTasks,
+) -> InviteLink:
+    """An invite link for this email address, valid once for 7 days (shown once)."""
+    try:
+        row, token = controller.create_invite(invites.normalise_email(str(payload.email)), admin.id)
+    except DatabaseError as error:
+        raise HTTPException(503, INVITES_UNAVAILABLE) from error
+    return _link(row, token, background, admin)
+
+
+@router.post(
+    "/invites/{invite_id}/revoke",
+    status_code=204,
+    response_class=Response,
+    responses={**DENIED, 404: {"model": ApiError}, 409: {"model": ApiError}},
+)
+def revoke_invite(invite_id: Identifier, _admin: AdminWrite, controller: InviteController):
+    """Revoke an unused invite: its link stops working."""
+    try:
+        revoked = controller.revoke(invite_id)
+    except DatabaseError as error:
+        raise HTTPException(503, INVITES_UNAVAILABLE) from error
+    if revoked is None:
+        raise HTTPException(404, "Invite not found.")
+    if not revoked:
+        raise HTTPException(409, "This invite was already used or revoked.")
+    return Response(status_code=204)

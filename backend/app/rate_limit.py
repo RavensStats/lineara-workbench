@@ -62,3 +62,10 @@ COMMENTS = RateLimit(limit=10, seconds=60)
 UPLOADS = RateLimit(limit=200, seconds=24 * 60 * 60)
 # Sketch searches per client address (public; each runs the classifier on one small image).
 SKETCHES = RateLimit(limit=60, seconds=60)
+# Invite requests per client address (public; each may notify the admins).
+INVITE_REQUESTS_HOUR = RateLimit(limit=3, seconds=60 * 60)
+INVITE_REQUESTS_DAY = RateLimit(limit=10, seconds=24 * 60 * 60)
+# Invite link checks per client address (public; slows down guessing).
+INVITE_CHECKS = RateLimit(limit=10, seconds=60)
+# Registrations per client address (public; each hashes a password, ~0.8 s of CPU).
+REGISTRATIONS = RateLimit(limit=5, seconds=60 * 60)

@@ -7,6 +7,7 @@ from mysql.connector.errors import IntegrityError
 from mysql.connector.errorcode import ER_DUP_ENTRY
 
 from backend.app.data_controller.data_controller import DataController
+from backend.app.invites import use_invite
 from backend.app.model.user import Account, User, UserPublic
 
 
@@ -221,12 +222,14 @@ class UserDataController(DataController):
     #endregion
 
     #region setter
-    def create_user(self, email: str, username: str, password: str) -> User:
+    def create_user(self, email: str, username: str, password: str, invite: str | None = None) -> User:
         """
         Creates a new user using email, username, and password.
         :param email:
         :param username:
         :param password:
+        :param invite: an invite token to use up in the same transaction (invite-only sign-up);
+            raises InvalidInvite, and creates nothing, unless it is valid and for this email
         :return:
         """
         normalized_email = _normalize_email(email)
@@ -237,6 +240,7 @@ class UserDataController(DataController):
             with self.connection() as connection:
                 cursor = connection.cursor()
                 try:
+                    invite_id = use_invite(cursor, invite, normalized_email) if invite else None
                     cursor.execute(
                         """
                         INSERT INTO `user` (email, username, password)
@@ -245,6 +249,8 @@ class UserDataController(DataController):
                         (normalized_email, normalized_username, password_hash),
                     )
                     user_id = cursor.lastrowid
+                    if invite_id is not None:
+                        cursor.execute("UPDATE invite SET used_by = %s WHERE id = %s", (user_id, invite_id))
                 finally:
                     cursor.close()
         except IntegrityError as error:
