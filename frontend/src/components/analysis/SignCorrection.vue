@@ -165,7 +165,7 @@ async function withdraw() {
         Withdraw it
       </button>
     </p>
-    <p v-if="SAVED && ERROR" role="alert" class="mt-2 text-conf-low">{{ ERROR }}</p>
+    <p v-if="SAVED && ERROR" role="alert" class="mt-2 text-worse">{{ ERROR }}</p>
 
     <p v-else-if="WITHDRAWN" role="status" class="mt-6" data-testid="correction-withdrawn">
       Your correction was withdrawn.
