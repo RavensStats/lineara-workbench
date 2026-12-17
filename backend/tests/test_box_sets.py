@@ -18,6 +18,7 @@ from backend.app.data_controller.box_set_data_controller import (
     BoxSetDataController,
     MissingChange,
     NotEditable,
+    OwnerOnlyManage,
     Released,
     StaleVersion,
 )
@@ -115,13 +116,26 @@ class FakeController:
             key=lambda r: r["username"],
         )
 
-    def set_share(self, set_id, user_id, permission, granted_by):
-        if user_id not in self.usernames:
-            return False
-        self.share_rows[(set_id, user_id)] = permission
-        return True
+    def _check_manager(self, set_id, user_id, actor, by_owner):
+        if not by_owner and actor != user_id and self.share_rows.get((set_id, actor)) != "manage":
+            raise OwnerOnlyManage()
+        return self.share_rows.get((set_id, user_id))
 
-    def remove_share(self, set_id, user_id):
+    def set_share(self, set_id, user_id, permission, granted_by, *, by_owner):
+        current = self._check_manager(set_id, user_id, granted_by, by_owner)
+        if not by_owner and "manage" in (permission, current):
+            raise OwnerOnlyManage()
+        if current == permission:
+            return "same"
+        if user_id not in self.usernames:
+            return None
+        self.share_rows[(set_id, user_id)] = permission
+        return "added" if current is None else "changed"
+
+    def remove_share(self, set_id, user_id, removed_by, *, by_owner):
+        current = self._check_manager(set_id, user_id, removed_by, by_owner)
+        if not by_owner and removed_by != user_id and current == "manage":
+            raise OwnerOnlyManage()
         self.share_rows.pop((set_id, user_id), None)
 
     def set_everyone(self, set_id, level):
@@ -193,7 +207,12 @@ class FakeController:
             }
         return set_id, True
 
-    def create_edition(self, owner_id, slug, title, width, height, boxes, merged_from):
+    def create_edition(
+        self, owner_id, slug, title, width, height, boxes, merged_from, source_versions=None
+    ):
+        for copy_id, version in (source_versions or {}).items():
+            if self.sets.get(copy_id, {}).get("version") != version:
+                raise StaleVersion()
         set_id = len(self.sets) + 1
         self.sets[set_id] = {
             "id": set_id,

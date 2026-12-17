@@ -223,6 +223,22 @@ describe('Comments', () => {
     expect(wrapper.find('[data-testid="comment"]').exists()).toBe(false)
   })
 
+  it('says when the box was deleted and takes no new comments on it', async () => {
+    stubServer({
+      'GET /api/box-sets/5/comments': () =>
+        json(COMMENTS.map((comment) => ({ ...comment, box_deleted: comment.box_id === 1 }))),
+    })
+    await render()
+    expect(wrapper.get('[data-testid="comment"]').text()).toContain('This is ro.')
+    expect(wrapper.get('[data-testid="comments-box-deleted"]').text()).toContain(
+      'This box was deleted',
+    )
+    expect(wrapper.find('textarea').exists()).toBe(false)
+    await wrapper.setProps({ boxId: null }) // the copy's own thread stays open
+    expect(wrapper.find('[data-testid="comments-box-deleted"]').exists()).toBe(false)
+    expect(wrapper.find('textarea').exists()).toBe(true)
+  })
+
   it('is read only without comment access, and waits for new boxes to be saved', async () => {
     stubServer({ 'GET /api/box-sets/5/comments': () => json(COMMENTS) })
     await render({ canComment: false })

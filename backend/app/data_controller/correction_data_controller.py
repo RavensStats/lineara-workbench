@@ -291,6 +291,29 @@ class CorrectionDataController(DataController):
             raise OwnCorrection() if row["author_id"] == reviewer_id else ReviewConflict()
         return _correction(row)
 
+    def withdraw(self, correction_id: int, author_id: int) -> bool:
+        """Delete the author's own correction while it is pending (it was never used). False
+        when they have no such correction; raises ReviewConflict when it was reviewed first (a
+        reviewer's lock on the sign's corrections makes the two serialise)."""
+        with self.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute(
+                    "DELETE FROM sign_correction WHERE id = %s AND author_id = %s AND status = 'pending'",
+                    (correction_id, author_id),
+                )
+                if cursor.rowcount == 1:
+                    return True
+                cursor.execute(
+                    "SELECT status FROM sign_correction WHERE id = %s AND author_id = %s",
+                    (correction_id, author_id),
+                )
+                if cursor.fetchone() is None:
+                    return False
+                raise ReviewConflict()
+            finally:
+                cursor.close()
+
     def export_approved(self) -> list[CorrectionExportTablet]:
         """Approved replacement signs, grouped by analysis, one per detected sign (the latest
         approved); uncertainty flags carry no label to train on."""

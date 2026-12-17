@@ -3,11 +3,13 @@
 Several records in the workbench move through states: an edition is released, a vote is cast and
 withdrawn, a correction is reviewed, a notification is read. This page lists the transitions that
 matter for data integrity, who may make them, and where the rule is enforced. Where it can, the
-database enforces the rule too (`migration-integrity/301_state_machine_integrity.sql`, also in
-`init.sql`), so a bug in a route or a hand-written query cannot break it.
+database enforces the rule too (`migration-integrity/301_state_machine_integrity.sql` and
+`302_state_machine_followups.sql`, also in `init.sql`), so a bug in a route or a hand-written
+query cannot break it.
 
-Tests: `backend/tests/test_state_machine_integrity.py` (routes and SQL, in memory) and
-`backend/tests/test_state_machine_integrity_mysql.py` (constraints and triggers, real MySQL).
+Tests: `backend/tests/test_state_machine_integrity.py` and `test_state_machine_followups.py`
+(routes and SQL, in memory), and their `*_mysql.py` twins (constraints, triggers and locks, real
+MySQL).
 
 ## Writing a transition
 
@@ -20,6 +22,15 @@ statement or one transaction:
 * When the guard needs a read (does this edition have releases?), lock the row first with
   `SELECT ... FOR UPDATE` in the same transaction as the write.
 * Rate limits use `RateLimit.hit`, which checks and counts in one step under a lock.
+
+## Copies and merges
+
+| Rule | Enforced by |
+|---|---|
+| A copy is read in one consistent snapshot: its `version` always belongs to the boxes returned with it | `BoxSetDataController.load` (`START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY`, one connection) |
+| "Correct the boxes" on a tablet gives one copy even when two tabs (or a double click) ask at once | `create_from_tablet` looks up and inserts under `SELECT ... FOR UPDATE` on the owner's row |
+| A merge names the version of every copy it merges (422 without) | `merge_versions` |
+| ...and those versions are checked again where the edition is written, with the copies share-locked until it commits; 409 if one was saved or deleted since | `create_edition(..., source_versions)` (`SELECT ... FOR SHARE`, `StaleVersion`) |
 
 ## Editions and releases
 
@@ -60,6 +71,8 @@ then the release, then `SET @edition_release_purge = NULL;`. Nothing in the app 
 | A vote may be withdrawn without voting rights (it is not counted then); the panel shows the button whenever you back a release | `DELETE /tablets/{slug}/vote`, `EditionsPanel.vue` |
 | At most one active override per tablet; two admins at once: one gets 409 | `edition_override.active_slug` (the slug while not cleared) + `uq_override_active` |
 | Removing (or restoring) voting rights only from the other state; a repeat is 409 and is not logged or notified again | `set_voting_rights` with `transition()` |
+| `user.can_vote` and its log `vote_right_change` change together, in that one transaction; no other code writes the flag | `set_voting_rights`; `test_only_the_voting_rights_transition_writes_can_vote` |
+| Every account has a creation time, so the one-day wait before voting is always computed | `user.created_at NOT NULL DEFAULT CURRENT_TIMESTAMP(6)` (302; accounts from before the column get 2000-01-01, which is what NULL meant) |
 
 ## Sign corrections
 
@@ -75,12 +88,64 @@ so two reviewers at once serialise. The training export takes only the latest ap
 correction per sign, which also covers rows approved before this rule (the migration marks the
 older ones superseded).
 
+| Rule | Enforced by |
+|---|---|
+| A correction is pending exactly when it has no review time | `CHECK ((status = 'pending') = (reviewed_at IS NULL))` (`chk_correction_reviewed`, 302). `reviewer_id` cannot be in the check (its FK sets it NULL when the reviewer's account goes) |
+| The author may withdraw a correction while it is pending: it is deleted (it was never used). Reviewed: 409; not theirs or missing: 404 | `DELETE /corrections/{id}`, `CorrectionDataController.withdraw` (one conditional `DELETE`; a reviewer's row locks serialise the two) |
+| At most 60 submissions an hour per account, so the review queue cannot be flooded | `correction_routes.SUBMISSIONS` (`RateLimit.hit`) |
+
+**Decided: a decision is final.** A reviewer cannot reopen an approved or rejected correction:
+the training export may already hold it, and a reopened row would need its supersede undone. If
+a decision was wrong, the author (or anyone with the analysis) submits a new correction, and
+approving it supersedes the old one.
+
 ## Sharing
 
 A person's level on a copy is the higher of their own share and the copy's level for everyone.
 Removing a person's share (`DELETE /box-sets/{id}/shares/{user}`) removes only the share: if
 everyone may view, comment or edit, so may they, and the share dialog says so next to their name.
 Removing a share that does not exist answers 204, so the request can be repeated.
+
+| Rule | Enforced by |
+|---|---|
+| Sharing again at the same level changes nothing and notifies nobody; a new share or a changed level notifies the person once | `set_share` returns `added`, `changed` or `same`; the route notifies unless `same` |
+| Only the owner grants, changes or removes `manage`, and a manager must still manage the copy when their change is written. The check reads the shares after locking the copy's row (as `set_everyone` and `create_release` do), so an owner's promotion made after a manager's request was let in is not overwritten | `set_share`, `remove_share` (`SELECT ... FOR UPDATE` on `box_set`, `OwnerOnlyManage` → 403) |
+
+**Decided: no notification for losing access.** Removing a share sends nothing; the notification
+would link to a copy the person can no longer open. A changed level (also a lower one) is
+notified like a new share.
+
+## Comments
+
+A box's thread outlives a delete of the box (deletes are soft, so an undo brings the box back).
+The API marks each such comment `box_deleted`, the thread says "This box was deleted", and
+nobody can add to it (422) until the delete is undone.
+
+## Glyph activity
+
+* `POST /glyphs/seen` only marks a glyph of the corpus (its tablet and position are in the glyph
+  index; 404 otherwise), so an account keeps at most one row per real glyph.
+* Others' activity is counted with `NOT (author_id <=> me)`: a comment or change whose author's
+  account was deleted (author NULL) still counts.
+
+## The reader and uploaded images
+
+* A reading waits at most `tablet_demo.INFERENCE_WAIT_SECONDS` for the reader, then gives up
+  with `ReaderBusy` (503 with `Retry-After`), so a burst cannot hold every worker thread.
+* An upload writes its image file before the analysis rows commit. If the server stops in
+  between, the file has nothing pointing to it. `scripts/sweep_orphan_images.py` deletes image
+  files that no `analysis_image` row names and that are older than an hour (so an upload in
+  progress is never touched); run it daily on the server (`--dry-run` lists them).
+
+## Invites
+
+* An invite link is checked with `POST /invites/check` and the token in the body (with
+  `X-Requested-With`), like a password reset link, so the token stays out of access logs. The
+  link itself is still `/register?invite=…`, a page URL, not an API call.
+* A new invite request counts the pending ones and inserts under one named lock
+  (`GET_LOCK('invite_request_cap')`, released when its connection closes after the commit), so
+  concurrent requests cannot pass the 200-pending cap. If the lock is not free within 5 s the
+  request is answered like a full queue (429, "try again later").
 
 ## Notifications
 

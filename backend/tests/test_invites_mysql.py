@@ -64,7 +64,7 @@ def test_request_approve_register_once_and_revoke(monkeypatch):
 
         decision = admin.post(f"/admin/invite-requests/{pending[0]['id']}/approve").json()
         token = decision["invite"]["link"].split("invite=", 1)[1]
-        assert visitor.get(f"/invites/{token}").json() == {"email": emails[1]}
+        assert visitor.post("/invites/check", json={"token": token}).json() == {"email": emails[1]}
         wrong = {**member, "email": emails[2], "invite": token}
         assert visitor.post("/users/register", json=wrong).status_code == 403
         registered = visitor.post("/users/register", json={**member, "invite": token})
@@ -72,7 +72,7 @@ def test_request_approve_register_once_and_revoke(monkeypatch):
         users.append(registered.json()["id"])
         again = {**member, "username": f"inv-again-{name}", "invite": token}
         assert visitor.post("/users/register", json=again).status_code == 403
-        assert visitor.get(f"/invites/{token}").status_code == 404
+        assert visitor.post("/invites/check", json={"token": token}).status_code == 404
         used = admin.get("/admin/invites", params={"status": "used"}).json()["items"]
         assert any(i["email"] == emails[1] and i["used_by"] == member["username"] for i in used)
 
@@ -81,7 +81,7 @@ def test_request_approve_register_once_and_revoke(monkeypatch):
         link = admin.post("/admin/invites", json={"email": emails[2]}).json()
         other = link["link"].split("invite=", 1)[1]
         assert admin.post(f"/admin/invites/{link['invite']['id']}/revoke").status_code == 204
-        assert visitor.get(f"/invites/{other}").status_code == 404
+        assert visitor.post("/invites/check", json={"token": other}).status_code == 404
         late = {"username": f"inv-late-{name}", "email": emails[2], "password": "secret-password"}
         assert visitor.post("/users/register", json={**late, "invite": other}).status_code == 403
     finally:
@@ -255,3 +255,36 @@ def test_two_registrations_with_one_invite_create_one_account(scratch):
         thread.join()
     assert sorted(outcomes) == ["created", "refused"]
     assert _execute("SELECT COUNT(*) FROM `user` WHERE email = %s", (emails[0],))[0][0] == 1
+
+
+def test_concurrent_requests_cannot_pass_the_pending_cap(monkeypatch):
+    """Twelve requests at once with three places left: exactly three are stored."""
+    import threading
+
+    from backend.app import invites as module
+    from backend.app.invites import InviteDataController, RequestsPaused
+
+    tag = uuid4().hex[:10]
+    emails = [f"cap-{tag}-{n}@example.org" for n in range(12)]
+    pending = _execute("SELECT COUNT(*) FROM invite_request WHERE status = 'pending'")[0][0]
+    monkeypatch.setattr(module, "MAX_PENDING", pending + 3)
+    stored, paused, start = [], [], threading.Barrier(len(emails))
+
+    def ask(email):
+        start.wait()
+        try:
+            if InviteDataController().add_request("x", email, ""):
+                stored.append(email)
+        except RequestsPaused:
+            paused.append(email)
+
+    threads = [threading.Thread(target=ask, args=(email,)) for email in emails]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        assert (len(stored), len(paused)) == (3, 9)
+    finally:
+        marks = ", ".join(["%s"] * len(emails))
+        _execute(f"DELETE FROM invite_request WHERE email IN ({marks})", tuple(emails))

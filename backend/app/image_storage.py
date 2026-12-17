@@ -5,6 +5,7 @@ import re
 from io import BytesIO
 from math import ceil, floor, isfinite
 from pathlib import Path
+from time import time
 from uuid import uuid4
 
 from PIL import Image, ImageOps
@@ -94,3 +95,30 @@ def store_image(content: bytes, image_format: str) -> str:
 
 def remove_image(key: str) -> None:
     image_path(key).unlink(missing_ok=True)
+
+
+def sweep_orphans(
+    known: set[str],
+    older_than_seconds: float = 3600,
+    now: float | None = None,
+    *,
+    remove: bool = True,
+) -> list[str]:
+    """Delete stored images that no analysis refers to. `known` is every
+    analysis_image.storage_key. An upload writes its file before its row commits, and a crash in
+    between leaves the file behind; only files older than `older_than_seconds` are removed, so an
+    upload still on its way to the database is never touched. Returns the orphans' keys
+    (removed unless `remove` is False)."""
+    root = image_path("0" * 32 + ".png").parent
+    if not root.is_dir():
+        return []
+    limit = (time() if now is None else now) - older_than_seconds
+    removed = []
+    for path in root.iterdir():
+        if not re.fullmatch(r"[0-9a-f]{32}\.(png|jpg)", path.name) or path.name in known:
+            continue
+        if path.is_file() and path.stat().st_mtime < limit:
+            if remove:
+                path.unlink(missing_ok=True)
+            removed.append(path.name)
+    return sorted(removed)

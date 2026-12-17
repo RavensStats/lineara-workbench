@@ -79,7 +79,6 @@ PARAMS = {
     "sign_id": "1",
     "request_id": "1",
     "invite_id": "1",
-    "token": "t" * 43,
 }
 
 BOX = {"x": 0.1, "y": 0.1, "w": 0.1, "h": 0.2}
@@ -114,6 +113,7 @@ BODIES = {
     "POST /users/me/analyses/{analysis_id}/comments": {"body": "A comment"},
     "POST /admin/invites": {"email": "new@example.com"},
     "POST /invites/requests": {"name": "A Scholar", "email": "new@example.com", "reason": REASON},
+    "POST /invites/check": {"token": "t" * 43},
     "POST /users/me/password": {"current_password": "wrong", "new_password": "a-new-password"},
     "POST /users/password-reset": {"token": "t" * 43, "new_password": "a-new-password"},
     "POST /users/password-reset/check": {"token": "t" * 43},
@@ -129,6 +129,7 @@ NO_CSRF = {
     "POST /users/login": "no session yet; needs the X-Requested-With header instead",
     "POST /users/register": "no session yet; needs the X-Requested-With header instead",
     "POST /invites/requests": "no session yet; needs the X-Requested-With header instead",
+    "POST /invites/check": "no session; reads the token's email, changes nothing, plus X-Requested-With",
     "POST /users/password-reset": "no session; the one-time token is the credential, plus X-Requested-With",
     "POST /users/password-reset/check": "no session; reads the token's account, changes nothing",
     "POST /glyphs/sketch": "public search: reads an image, changes nothing",

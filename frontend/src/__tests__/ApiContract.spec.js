@@ -94,6 +94,7 @@ const CALLS = [
   { method: 'post', path: '/analysis/{analysis_id}/corrections', source: signCorrection, snippet: '/api/analysis/${props.analysisId}/corrections' },
   { method: 'get', path: '/corrections', source: reviewView, snippet: '/api/corrections?status=${STATUS.value}&limit=200' },
   { method: 'post', path: '/corrections/{correction_id}/review', source: reviewView, snippet: '/api/corrections/${item.id}/review' },
+  { method: 'delete', path: '/corrections/{correction_id}', source: signCorrection, snippet: '/api/corrections/${SAVED.value.id}' },
   { method: 'get', path: '/corrections/export', source: reviewView, snippet: "'/api/corrections/export'" },
   { method: 'get', path: '/admin/users', source: adminView, snippet: '/api/admin/users?${query}' },
   { method: 'get', path: '/admin/export/corrections', source: adminView, snippet: "'/api/admin/export/corrections'" },
@@ -149,7 +150,7 @@ const CALLS = [
   // Invite-only sign-up.
   { method: 'get', path: '/config', source: useSiteConfig, snippet: "'/api/config'" },
   { method: 'post', path: '/invites/requests', source: requestInviteForm, snippet: "'/api/invites/requests'" },
-  { method: 'get', path: '/invites/{token}', source: signupView, snippet: '/api/invites/${encodeURIComponent(INVITE.value)}' },
+  { method: 'post', path: '/invites/check', source: signupView, snippet: "'/api/invites/check'" },
   { method: 'get', path: '/admin/invite-requests', source: invitesPanel, snippet: "'/api/admin/invite-requests?status=pending'" },
   { method: 'post', path: '/admin/invite-requests/{request_id}/approve', source: invitesPanel, snippet: '/api/admin/invite-requests/${request.id}/${verdict}' },
   { method: 'post', path: '/admin/invite-requests/{request_id}/reject', source: invitesPanel, snippet: '/api/admin/invite-requests/${request.id}/${verdict}' },
@@ -221,7 +222,7 @@ describe('API contract', () => {
     expect(requestFields('post', '/users/register')).toContain('invite')
     expect(requestFields('post', '/invites/requests').sort()).toEqual(['email', 'name', 'reason', 'website'])
     expect(responseFields('get', '/config', '200')).toEqual(['registration_mode'])
-    expect(responseFields('get', '/invites/{token}', '200')).toEqual(['email'])
+    expect(responseFields('post', '/invites/check', '200')).toEqual(['email'])
     expect(requestFields('post', '/admin/invites')).toEqual(['email'])
     expect(responseFields('post', '/admin/invites', '201')).toEqual(expect.arrayContaining(['invite', 'link', 'emailed']))
     expect(responseFields('post', '/admin/invite-requests/{request_id}/approve', '200').sort()).toEqual(['invite', 'request'])

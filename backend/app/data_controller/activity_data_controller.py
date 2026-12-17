@@ -7,7 +7,8 @@ position). Its activity is read from what is already recorded, with times:
 * comments on, and saved changes to, a box that started as that scholars' sign
   (box.source_kind = 'scholar', source_box_id = position) in a copy the user can open.
 
-Your own activity does not count. A glyph never opened counts the last NEW_DAYS days.
+Your own activity does not count; activity by a deleted account (author NULL) does. A glyph
+never opened counts the last NEW_DAYS days.
 """
 
 from datetime import datetime, timezone
@@ -35,11 +36,11 @@ class ActivityDataController(DataController):
             "SELECT e.position, COUNT(*) AS n FROM ("
             "SELECT t.position, a.created_at FROM glyph_annotation a "
             "JOIN glyph_annotation_target t ON t.annotation_id = a.id "
-            "WHERE t.tablet_id = %s AND a.author_id <> %s AND a.removed_at IS NULL "
+            "WHERE t.tablet_id = %s AND NOT (a.author_id <=> %s) AND a.removed_at IS NULL "
             "UNION ALL SELECT b.source_box_id, c.created_at FROM box_comment c "
-            f"JOIN (SELECT b.id, b.source_box_id {copies}) b ON b.id = c.box_id WHERE c.author_id <> %s "
+            f"JOIN (SELECT b.id, b.source_box_id {copies}) b ON b.id = c.box_id WHERE NOT (c.author_id <=> %s) "
             "UNION ALL SELECT b.source_box_id, ch.created_at FROM box_change ch "
-            f"JOIN (SELECT b.id, b.source_box_id {copies}) b ON b.id = ch.box_id WHERE ch.author_id <> %s"
+            f"JOIN (SELECT b.id, b.source_box_id {copies}) b ON b.id = ch.box_id WHERE NOT (ch.author_id <=> %s)"
             ") e LEFT JOIN glyph_seen g ON g.user_id = %s AND g.glyph_key = CONCAT(%s, ':', e.position) "
             f"WHERE e.created_at > COALESCE(g.seen_at, UTC_TIMESTAMP(6) - INTERVAL {NEW_DAYS} DAY) "
             "GROUP BY e.position"

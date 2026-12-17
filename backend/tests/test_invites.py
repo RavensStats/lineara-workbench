@@ -296,10 +296,12 @@ def test_invite_mode_needs_an_invite(invite_mode, public, store):
 
 def test_an_invite_registers_its_email_once(invite_mode, public, store):
     _, token = store.create_invite("ada@example.org", ADMIN_ID)
-    assert public.get(f"/invites/{token}").json() == {"email": "ada@example.org"}
+    assert public.post("/invites/check", json={"token": token}).json() == {
+        "email": "ada@example.org"
+    }
     assert register(public, token, email="  ADA@Example.org ").status_code == 201
     # Used: the link and a second registration both fail.
-    assert public.get(f"/invites/{token}").status_code == 404
+    assert public.post("/invites/check", json={"token": token}).status_code == 404
     again = register(public, token)
     assert again.status_code == 403
     assert "not valid" in again.json()["detail"]
@@ -324,7 +326,7 @@ def test_expired_revoked_and_unknown_invites_fail_the_same_way(invite_mode, publ
         row["revoked_at"] = now()
     else:
         token = "b" * 43
-    check = public.get(f"/invites/{token}")
+    check = public.post("/invites/check", json={"token": token})
     assert check.status_code == 404
     assert check.json()["detail"] == invite_routes.NOT_VALID
     assert register(public, token).status_code == 403
@@ -366,8 +368,8 @@ def test_new_passwords_have_at_least_ten_characters(monkeypatch, public, store):
 
 def test_checking_links_is_rate_limited(invite_mode, public):
     for _ in range(10):
-        assert public.get("/invites/" + "c" * 43).status_code == 404
-    response = public.get("/invites/" + "c" * 43)
+        assert public.post("/invites/check", json={"token": "c" * 43}).status_code == 404
+    response = public.post("/invites/check", json={"token": "c" * 43})
     assert response.status_code == 429
     assert "Try again later" in response.json()["detail"]
 
@@ -625,7 +627,7 @@ def test_admin_creates_lists_and_revokes_invites(invite_mode, admin, public, sto
     assert [i["status"] for i in admin.get("/admin/invites?status=revoked").json()["items"]] == [
         "revoked"
     ]
-    assert public.get(f"/invites/{token_of(link)}").status_code == 404
+    assert public.post("/invites/check", json={"token": token_of(link)}).status_code == 404
     assert register(public, token_of(link), email="bob@example.org").status_code == 403
 
 
@@ -765,8 +767,10 @@ def test_a_new_invite_revokes_older_active_ones_for_the_same_email(
     first = admin.post("/admin/invites", json={"email": "ada@example.org"}).json()["link"]
     second = admin.post("/admin/invites", json={"email": "ADA@example.org"}).json()["link"]
     admin.post("/admin/invites", json={"email": "bob@example.org"})
-    assert public.get(f"/invites/{token_of(first)}").status_code == 404
-    assert public.get(f"/invites/{token_of(second)}").json() == {"email": "ada@example.org"}
+    assert public.post("/invites/check", json={"token": token_of(first)}).status_code == 404
+    assert public.post("/invites/check", json={"token": token_of(second)}).json() == {
+        "email": "ada@example.org"
+    }
     active = admin.get("/admin/invites").json()["items"]
     assert sorted(i["email"] for i in active) == ["ada@example.org", "bob@example.org"]
 
@@ -832,3 +836,38 @@ def test_rate_limits_key_ipv6_clients_on_their_64(host, key):
     from backend.app.rate_limit import client_key
 
     assert client_key(SimpleNamespace(client=SimpleNamespace(host=host))) == key
+
+
+# The token travels in a request body, never in an API URL (access logs, browser history).
+
+
+def test_an_invite_is_checked_with_the_token_in_the_body(invite_mode, public, store):
+    _row, token = store.create_invite("ada@example.org", ADMIN_ID)
+    assert public.get(f"/invites/{token}").status_code in (404, 405)  # no URL form any more
+    assert public.post("/invites/check", json={"token": token}).json() == {
+        "email": "ada@example.org"
+    }
+    with TestClient(app) as bare:  # needs the X-Requested-With header, like the reset check
+        assert bare.post("/invites/check", json={"token": token}).status_code == 403
+    assert public.post("/invites/check", json={}).status_code == 422
+
+
+# The 200-pending cap is counted and filled under one lock.
+
+
+def test_the_pending_cap_is_checked_under_a_named_lock(monkeypatch):
+    connection = MagicMock()
+    cursor = connection.cursor.return_value
+    cursor.fetchone.side_effect = [(1,), (0,), (invites.MAX_PENDING,)]
+    monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)
+    with pytest.raises(RequestsPaused):
+        invites.InviteDataController().add_request("Ada", "ada@example.org", "")
+    first, params = cursor.execute.call_args_list[0].args
+    assert first == "SELECT GET_LOCK(%s, %s)" and params[0] == invites.CAP_LOCK
+    assert not any("INSERT" in call.args[0] for call in cursor.execute.call_args_list)
+
+    cursor.reset_mock()
+    cursor.fetchone.side_effect = [(0,)]  # another request holds the lock for too long
+    with pytest.raises(RequestsPaused):
+        invites.InviteDataController().add_request("Ada", "ada@example.org", "")
+    assert len(cursor.execute.call_args_list) == 1

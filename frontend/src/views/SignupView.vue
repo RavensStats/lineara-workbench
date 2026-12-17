@@ -31,8 +31,12 @@ async function checkInvite() {
   }
   CHECK.value = 'checking'
   try {
-    const response = await fetch(`/api/invites/${encodeURIComponent(INVITE.value)}`, {
+    // The token goes in the body, not the API URL, so it stays out of access logs.
+    const response = await fetch('/api/invites/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ASE' },
       cache: 'no-store',
+      body: JSON.stringify({ token: INVITE.value }),
     })
     if (response.ok) {
       email.value = (await response.json()).email

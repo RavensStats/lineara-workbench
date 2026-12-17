@@ -33,6 +33,9 @@ def fresh_rate_limits():
 
     for limit in (ACCOUNT_BACKOFF, FAILED_LOGIN_PAIRS, KNOWN_CLIENTS, PASSWORD_CHANGES):
         limit.reset()
+    from backend.app.routes.correction_routes import SUBMISSIONS
+
+    SUBMISSIONS.reset()
 
 
 class RecordedNotifications:

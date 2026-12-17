@@ -76,7 +76,10 @@ def test_the_scholars_box_keeps_its_position_as_source(monkeypatch, corpus_index
     theirs = anouk_renames_the_sign(monkeypatch, fake)
     with login(monkeypatch) as owner:
         made = merge(
-            owner, [{"key": "scholar"}, {"key": f"copy:{theirs['id']}"}], ["scholar"], title=None
+            owner,
+            [{"key": "scholar"}, {"key": f"copy:{theirs['id']}", "version": theirs["version"]}],
+            ["scholar"],
+            title=None,
         )
     (kept,) = made.json()["boxes"]
     assert (kept["sign"], kept["source"]) == (
@@ -96,6 +99,8 @@ def test_merge_refuses_stale_tampered_and_empty_picks(monkeypatch, corpus_index,
             409,
             "u8's copy changed since you opened the merge. Reload to see the changes.",
         )
+        unversioned = merge(owner, [{"key": "scholar"}, {"key": key}], [key])
+        assert unversioned.status_code == 422  # a copy's version is required
         assert merge(owner, sources, [key, key]).status_code == 409  # a different number of places
         assert merge(owner, sources, ["model"]).status_code == 422  # not a version of this place
         assert merge(owner, sources, [None]).json()["detail"] == "Keep at least one box."
@@ -119,7 +124,9 @@ def test_merge_needs_every_source_visible_and_a_login(monkeypatch, corpus_index,
     theirs = anouk_renames_the_sign(monkeypatch, fake)
     fake.sets[theirs["id"]]["everyone"] = "none"  # private again
     with login(monkeypatch) as owner:
-        hidden = merge(owner, [{"key": "scholar"}, {"key": f"copy:{theirs['id']}"}], ["scholar"])
+        hidden = merge(
+            owner, [{"key": "scholar"}, {"key": f"copy:{theirs['id']}", "version": 1}], ["scholar"]
+        )
         assert hidden.status_code == 404
         owner.headers.pop("X-CSRF-Token")
         assert merge(owner, [{"key": "scholar"}, {"key": "model"}], ["scholar"]).status_code == 403

@@ -1700,6 +1700,11 @@
             "title": "Body",
             "type": "string"
           },
+          "box_deleted": {
+            "default": false,
+            "title": "Box Deleted",
+            "type": "boolean"
+          },
           "box_id": {
             "anyOf": [
               {
@@ -3437,6 +3442,21 @@
           "email"
         ],
         "title": "InviteRequestCreate",
+        "type": "object"
+      },
+      "InviteToken": {
+        "properties": {
+          "token": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "InviteToken",
         "type": "object"
       },
       "Line": {
@@ -7915,6 +7935,7 @@
         ]
       },
       "post": {
+        "description": "Propose a correction of a sign of your own analysis. At most 60 an hour (429).",
         "operationId": "submit_analysis__analysis_id__corrections_post",
         "parameters": [
           {
@@ -8005,6 +8026,16 @@
               }
             },
             "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
           },
           "503": {
             "content": {
@@ -12126,6 +12157,115 @@
         ]
       }
     },
+    "/corrections/{correction_id}": {
+      "delete": {
+        "description": "Withdraw your own correction while it waits for a reviewer: it is deleted. Once it is\nreviewed it cannot be withdrawn (409); a decision is final, and a new correction can be sent.",
+        "operationId": "withdraw_corrections__correction_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correction_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 18446744073709551615,
+              "title": "Correction Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-csrf-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Withdraw",
+        "tags": [
+          "corrections"
+        ]
+      }
+    },
     "/corrections/{correction_id}/review": {
       "post": {
         "operationId": "review_corrections__correction_id__review_post",
@@ -12631,7 +12771,7 @@
     },
     "/glyphs/seen": {
       "post": {
-        "description": "You opened this glyph: its bubble starts again from now.",
+        "description": "You opened this glyph: its bubble starts again from now. Only a glyph of the corpus can\nbe marked (404 otherwise), so an account keeps at most one row per real glyph.",
         "operationId": "glyph_seen_glyphs_seen_post",
         "parameters": [
           {
@@ -12684,6 +12824,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "content": {
@@ -13341,6 +13491,106 @@
         "summary": "Health"
       }
     },
+    "/invites/check": {
+      "post": {
+        "description": "The email an invite link is for, while it can still be used. The token is sent in the\nbody, not the URL, so it does not end up in access logs (as for password reset links). At\nmost 10 checks a minute per client address (429). Every invalid link gets the same 404.",
+        "operationId": "check_invite_invites_check_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Check Invite",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
     "/invites/requests": {
       "post": {
         "description": "Ask an admin for an invite. The answer is the same whether or not the email already has a\npending request, so it does not tell anyone who asked. At most 3 requests an hour and 10 a\nday per client address, or per IPv6 /64 network (429).",
@@ -13436,81 +13686,6 @@
           }
         },
         "summary": "Request Invite",
-        "tags": [
-          "invites"
-        ]
-      }
-    },
-    "/invites/{token}": {
-      "get": {
-        "description": "The email an invite link is for, while it can still be used. At most 10 checks a minute per\nclient address (429). Every invalid link gets the same 404.",
-        "operationId": "check_invite_invites__token__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "maxLength": 100,
-              "minLength": 1,
-              "title": "Token",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InviteCheck"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Too Many Requests"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Check Invite",
         "tags": [
           "invites"
         ]

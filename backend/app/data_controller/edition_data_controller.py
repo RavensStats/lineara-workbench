@@ -251,7 +251,7 @@ class EditionDataController(DataController):
     def voter(self, user_id: int) -> dict | None:
         """{can_vote, old_enough}: whether the account may vote and has existed for a day."""
         rows = self._rows(
-            "SELECT can_vote, (created_at IS NULL OR created_at <= NOW(6) - INTERVAL 1 DAY) AS old_enough "
+            "SELECT can_vote, (created_at <= NOW(6) - INTERVAL 1 DAY) AS old_enough "
             "FROM `user` WHERE id = %s",
             (user_id,),
         )

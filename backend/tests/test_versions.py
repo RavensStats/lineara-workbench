@@ -234,7 +234,9 @@ def test_sql_lists_versions_visible_to_the_user(monkeypatch):
 
 @pytest.mark.parametrize("new,expected", [(False, (4, False)), (True, (5, True))])
 def test_sql_new_skips_the_existing_copy(monkeypatch, new, expected):
-    controller, _connection, cursor = sql_controller(monkeypatch, [[{"id": 4}]])
+    # Without `new`: the owner's row is locked (first fetch), then the latest copy is found.
+    rows = [[{"id": 4}]] if new else [[], [{"id": 4}]]
+    controller, _connection, cursor = sql_controller(monkeypatch, rows)
     cursor.lastrowid = 5
     assert (
         controller.create_from_tablet(7, "HT-1", "scholar", [], 10, 10, new=new, title="T")
