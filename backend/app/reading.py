@@ -63,10 +63,23 @@ def load_document(slug: str) -> dict:
     so visitors cannot make the server send requests to the data source."""
     if len(slug) > MAX_SLUG or not SLUG.fullmatch(slug):
         raise ValueError(f"Not a tablet id: {slug!r}")
-    path = fetch.cache_path(slug)
-    if not path.is_file():
+    path = cached_documents().get(slug)  # the path comes from the corpus folder, not the request
+    if path is None:
         raise TabletNotCached(slug)
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def cached_documents() -> dict[str, Path]:
+    """Slug -> cached document, for every tablet in the downloaded corpus."""
+    folder = fetch.CACHE_DIR
+    if not folder.is_dir():
+        return {}
+    return _cached_documents(str(folder), folder.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=2)
+def _cached_documents(folder: str, _modified_ns: int) -> dict[str, Path]:
+    return {path.stem: path for path in Path(folder).glob("*.json") if path.is_file()}
 
 
 def _fraction(value: Fraction | None) -> str | None:
