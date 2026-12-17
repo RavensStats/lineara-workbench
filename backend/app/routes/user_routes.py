@@ -160,11 +160,11 @@ def login(payload: UserLogin, user_data_controller: UserController, request: Req
     # Guessing passwords: each attempt counts against the client (30 in 15 minutes) and the
     # account from that client (10), and is forgotten if it succeeds. Counting before the slow
     # password check means a burst of parallel guesses cannot all slip under the limit.
-    FAILED_LOGINS.hit(client, TOO_MANY_LOGINS)
+    client_stamp = FAILED_LOGINS.hit(client, TOO_MANY_LOGINS)
     try:
-        FAILED_LOGIN_PAIRS.hit(known, TOO_MANY_LOGINS)
+        known_stamp = FAILED_LOGIN_PAIRS.hit(known, TOO_MANY_LOGINS)
     except HTTPException:
-        FAILED_LOGINS.forget(client)
+        FAILED_LOGINS.forget(client, client_stamp)
         raise
     # Across all clients an account gets 10 free failures in 15 minutes, then a growing wait
     # (2 s, 4 s, ... at most 5 minutes). A client that logged in to it lately skips the wait, so
@@ -173,8 +173,8 @@ def login(payload: UserLogin, user_data_controller: UserController, request: Req
         try:
             ACCOUNT_BACKOFF.check(account, TOO_MANY_LOGINS)
         except HTTPException:
-            FAILED_LOGINS.forget(client)
-            FAILED_LOGIN_PAIRS.forget(known)
+            FAILED_LOGINS.forget(client, client_stamp)
+            FAILED_LOGIN_PAIRS.forget(known, known_stamp)
             raise
     user = user_data_controller.authenticate(email=email, username=payload.username, password=payload.password)
 
@@ -184,8 +184,8 @@ def login(payload: UserLogin, user_data_controller: UserController, request: Req
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",
         )
-    FAILED_LOGINS.forget(client)
-    FAILED_LOGIN_PAIRS.forget(known)
+    FAILED_LOGINS.forget(client, client_stamp)
+    FAILED_LOGIN_PAIRS.forget(known, known_stamp)
     account = f"user:{user.id}"  # the same key login_account found, unless the lookup failed
     ACCOUNT_BACKOFF.clear(account)
     KNOWN_CLIENTS.add(f"{account}|{client}")

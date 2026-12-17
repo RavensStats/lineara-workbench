@@ -83,18 +83,18 @@ def test_corrections_are_kept_reviewed_and_exported(monkeypatch):
             ).status_code
             == 200
         )
-        assert (
-            reviewer.post(
-                f"/corrections/{second.json()['id']}/review", json={"decision": "rejected"}
-            ).status_code
-            == 200
-        )
-        assert (
-            reviewer.post(
-                f"/corrections/{flag.json()['id']}/review", json={"decision": "approved"}
-            ).status_code
-            == 200
-        )
+        # Approving one correction of the sign superseded the other two: one label per sign.
+        for other_one in (second, flag):
+            assert (
+                reviewer.post(
+                    f"/corrections/{other_one.json()['id']}/review", json={"decision": "approved"}
+                ).status_code
+                == 409
+            )
+        superseded = {
+            item["id"] for item in reviewer.get("/corrections?status=superseded&limit=200").json()
+        }
+        assert {second.json()["id"], flag.json()["id"]} <= superseded
         assert (
             reviewer.post(
                 f"/corrections/{first.json()['id']}/review", json={"decision": "rejected"}

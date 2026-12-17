@@ -11,7 +11,7 @@ from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel, Field
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
-from backend.app.data_controller.box_set_data_controller import BoxSetDataController
+from backend.app.data_controller.box_set_data_controller import BoxSetDataController, Released
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.analysis import ApiError
 from backend.app.notifications import copy_name, notify
@@ -148,7 +148,12 @@ def share(
 def unshare(
     set_id: Identifier, user_id: Identifier, user: AuthenticatedWrite, controller: Controller
 ) -> Response:
-    """Stop sharing the copy with someone. Anyone may also remove their own access."""
+    """Stop sharing the copy with someone. Anyone may also remove their own access.
+
+    This removes the person's own share only. Their level is the higher of their share and the
+    copy's level for everyone, so if everyone may view, comment or edit, they keep that level:
+    the share dialog warns about it. Removing a share that does not exist
+    is not an error (204), so the request can be repeated safely."""
     record = access(controller, set_id, user, "view" if user_id == user.id else "manage")
     try:
         if (
@@ -163,14 +168,24 @@ def unshare(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.put("/box-sets/{set_id}/everyone", response_model=Sharing, responses=ERRORS)
+@router.put(
+    "/box-sets/{set_id}/everyone",
+    response_model=Sharing,
+    responses={**ERRORS, 409: {"model": ApiError}},
+)
 def share_with_everyone(
     set_id: Identifier, request: EveryoneRequest, user: AuthenticatedWrite, controller: Controller
 ) -> Sharing:
-    """Every logged-in user's level on the copy: none, view, comment or edit."""
+    """Every logged-in user's level on the copy: none, view, comment or edit. A released edition
+    stays open to everyone for at least viewing (409 for none), so its releases, the votes on
+    them and their permalinks never disappear."""
     access(controller, set_id, user, "manage")
     try:
         controller.set_everyone(set_id, request.permission)
+    except Released as error:
+        raise HTTPException(
+            409, "A released edition stays open to everyone for viewing: its releases are public."
+        ) from error
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
     return _sharing(controller, set_id, request.permission)

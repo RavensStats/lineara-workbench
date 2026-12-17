@@ -18,6 +18,7 @@ from backend.app.data_controller.box_set_data_controller import (
     BoxSetDataController,
     MissingChange,
     NotEditable,
+    Released,
     StaleVersion,
 )
 from backend.app.data_controller.user_data_controller import UserDataController
@@ -64,6 +65,7 @@ class FakeController:
         self.share_rows = {}  # (set_id, user_id) -> permission (#84)
         self.usernames = {7: "owner", 8: "u8", 9: "u9"}
         self.comment_rows = {}  # (#86)
+        self.released = set()  # editions with releases (FakeEditions adds them)
 
     # Comments (#86).
     def comments(self, set_id, box_id=None, limit=500):
@@ -123,6 +125,8 @@ class FakeController:
         self.share_rows.pop((set_id, user_id), None)
 
     def set_everyone(self, set_id, level):
+        if level == "none" and set_id in self.released:
+            raise Released()
         self.sets[set_id]["everyone"] = level
 
     def shared_with(self, user_id, limit):
@@ -425,6 +429,8 @@ class FakeController:
         return [dict(r) for r in rows[: limit + 1]]
 
     def delete(self, set_id):
+        if set_id in self.released:
+            raise Released()
         self.sets.pop(set_id)
 
     def image(self, set_id):

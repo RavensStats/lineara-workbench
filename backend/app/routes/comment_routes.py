@@ -88,7 +88,7 @@ def add_comment(
     set_id: Identifier, request: CommentCreate, user: AuthenticatedWrite, controller: Controller
 ) -> Comment:
     record = access(controller, set_id, user, "comment")
-    COMMENTS.check(f"user:{user.id}", "You are commenting very quickly. Please wait a minute.")
+    COMMENTS.hit(f"user:{user.id}", "You are commenting very quickly. Please wait a minute.")
     if request.box_id is not None and not any(
         box["id"] == request.box_id and not box["deleted"] for box in record["boxes"]
     ):
@@ -97,7 +97,6 @@ def add_comment(
         row = controller.add_comment(set_id, request.box_id, user.id, request.body)
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
-    COMMENTS.record(f"user:{user.id}")
     notify(
         [record["owner_id"]],
         "comment",

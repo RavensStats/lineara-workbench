@@ -236,22 +236,48 @@ class CorrectionDataController(DataController):
         )
 
     def review(self, correction_id: int, reviewer_id: int, decision: str) -> SignCorrection | None:
-        """Approve or reject someone else's pending correction; None if it does not exist."""
+        """Approve or reject someone else's pending correction; None if it does not exist.
+
+        Approving one correction of a detected sign supersedes the others of the same sign
+        (pending or approved), in the same transaction, so a sign never has two approved labels.
+        Every correction of the sign is locked first, in id order, so two reviewers deciding on
+        the same sign at once serialise instead of deadlocking."""
+        stamp = datetime.now(timezone.utc).replace(tzinfo=None)
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
+                    "SELECT analysis_id, sign_id FROM sign_correction WHERE id = %s",
+                    (correction_id,),
+                )
+                target = cursor.fetchone()
+                if target is None:
+                    return None
+                cursor.execute(
+                    "SELECT id FROM sign_correction WHERE analysis_id = %s AND sign_id = %s "
+                    "ORDER BY id FOR UPDATE",
+                    (target["analysis_id"], target["sign_id"]),
+                )
+                cursor.fetchall()
+                cursor.execute(
                     "UPDATE sign_correction SET status = %s, reviewer_id = %s, reviewed_at = %s "
                     "WHERE id = %s AND status = 'pending' AND author_id <> %s",
-                    (
-                        decision,
-                        reviewer_id,
-                        datetime.now(timezone.utc).replace(tzinfo=None),
-                        correction_id,
-                        reviewer_id,
-                    ),
+                    (decision, reviewer_id, stamp, correction_id, reviewer_id),
                 )
                 updated = cursor.rowcount
+                if updated and decision == "approved":
+                    cursor.execute(
+                        "UPDATE sign_correction SET status = 'superseded', reviewer_id = %s, reviewed_at = %s "
+                        "WHERE analysis_id = %s AND sign_id = %s AND id <> %s "
+                        "AND status IN ('pending', 'approved')",
+                        (
+                            reviewer_id,
+                            stamp,
+                            target["analysis_id"],
+                            target["sign_id"],
+                            correction_id,
+                        ),
+                    )
                 cursor.execute(
                     f"SELECT {COLUMNS}, author_id FROM sign_correction WHERE id = %s",
                     (correction_id,),
@@ -266,12 +292,18 @@ class CorrectionDataController(DataController):
         return _correction(row)
 
     def export_approved(self) -> list[CorrectionExportTablet]:
-        """Approved replacement signs, grouped by analysis; uncertainty flags carry no label to train on."""
+        """Approved replacement signs, grouped by analysis, one per detected sign (the latest
+        approved); uncertainty flags carry no label to train on."""
         rows = self._rows(
             "SELECT c.id, c.analysis_id, a.filename, c.box_x, c.box_y, c.box_w, c.box_h, c.image_width, "
             "c.image_height, c.original_sign, c.model_version, c.proposed_sign FROM sign_correction c "
             "JOIN analysis a ON a.id = c.analysis_id "
-            "WHERE c.status = 'approved' AND c.proposed_sign IS NOT NULL ORDER BY c.analysis_id, c.id",
+            "WHERE c.status = 'approved' AND c.proposed_sign IS NOT NULL "
+            # One label per detected sign: the latest approved (older ones are superseded on
+            # approval; this also covers rows approved before that rule).
+            "AND NOT EXISTS (SELECT 1 FROM sign_correction later WHERE later.analysis_id = c.analysis_id "
+            "AND later.sign_id = c.sign_id AND later.status = 'approved' AND later.id > c.id) "
+            "ORDER BY c.analysis_id, c.id",
             (),
         )
         tablets: dict[int, CorrectionExportTablet] = {}

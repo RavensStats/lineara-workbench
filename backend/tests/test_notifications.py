@@ -176,9 +176,9 @@ class FakeNotifications:
     def unread(self, user_id):
         return sum(row["read_at"] is None for row in self.rows)
 
-    def mark_read(self, user_id, ids):
+    def mark_read(self, user_id, ids, up_to=None):
         for row in self.rows:
-            if ids is None or row["id"] in ids:
+            if (ids is None or row["id"] in ids) and (up_to is None or row["id"] <= up_to):
                 row["read_at"] = datetime(2026, 11, 25, 12)
 
 

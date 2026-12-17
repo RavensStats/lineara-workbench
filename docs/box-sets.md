@@ -22,6 +22,9 @@ mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/mig
 mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/204_glyph_seen.sql
 mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/205_box_marks.sql
 mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/206_tablet_bookmarks.sql
+mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/migration-workbench/207_notifications.sql
+# Invariants the database enforces (docs/state-machines.md); run as a user that may create triggers.
+mysql -h 127.0.0.1 -P 3306 -u root -p ase3 < backend/app/database/migration-integrity/301_state_machine_integrity.sql
 ```
 
 ## Tables
