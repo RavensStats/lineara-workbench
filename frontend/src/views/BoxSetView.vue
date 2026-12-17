@@ -480,7 +480,7 @@ watch(() => route.params.id, load, { immediate: true })
           </button>
           <button
             type="button"
-            class="cursor-pointer rounded bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
+            class="cursor-pointer rounded bg-accent-strong px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
             :disabled="!dirty || saving"
             data-testid="save"
             title="Ctrl+S"

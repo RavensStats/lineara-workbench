@@ -65,7 +65,7 @@ async function change() {
         Close
       </button>
     </div>
-    <p v-if="ERROR" role="alert" class="mt-2 text-conf-low">{{ ERROR }}</p>
+    <p v-if="ERROR" role="alert" class="mt-2 text-worse">{{ ERROR }}</p>
     <template v-if="RIGHTS">
       <p class="mt-2" data-testid="voting-status">
         {{

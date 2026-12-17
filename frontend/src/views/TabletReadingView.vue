@@ -56,7 +56,7 @@ function verdictOf(section) {
 
 function tokenClass(token) {
   if (token.kind === 'number') return 'font-bold'
-  if (token.kind === 'fraction') return 'font-bold text-accent'
+  if (token.kind === 'fraction') return 'font-bold text-caution'
   if (token.kind === 'damage') return 'text-ink/80'
   return ''
 }
@@ -105,7 +105,7 @@ onMounted(load)
 
     <section class="flex flex-col gap-6 md:flex-1">
       <p v-if="loading" role="status">Reading the tablet…</p>
-      <p v-else-if="error" role="alert" class="rounded-3xl bg-card p-6 text-confidence-low">{{ error }}</p>
+      <p v-else-if="error" role="alert" class="rounded-3xl bg-card p-6 text-worse">{{ error }}</p>
 
       <template v-if="reading">
         <header class="rounded-3xl bg-card p-6">

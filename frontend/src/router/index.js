@@ -1,53 +1,67 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { loadSession } from '../state/session'
+import { SITE_NAME } from '../state/siteInfo'
 
 const routes = [
-  { path: '/community', name: 'community', component: () => import('../views/CommunityView.vue') },
-  { path: '/community/:id', name: 'discussion', component: () => import('../views/DiscussionView.vue') },
+  { path: '/community', name: 'community', component: () => import('../views/CommunityView.vue'), meta: { title: 'Community' } },
+  { path: '/community/:id', name: 'discussion', component: () => import('../views/DiscussionView.vue'), meta: { title: 'Discussion · Community' } },
   {
     path: '/',
     name: 'home',
     component: () => import('../views/HomeView.vue'),
+    meta: { title: '' },
   },
   {
     path: '/tablet-demo',
     name: 'tablet-demo',
     component: () => import('../views/TabletDemoView.vue'),
+    meta: { title: 'HT 13 demo' },
   },
   {
     path: '/tablet-reading',
     name: 'tablet-reading',
     component: () => import('../views/TabletReadingView.vue'),
+    meta: { title: 'Tablet reading' },
   },
   {
     path: '/analysis',
     name: 'analysis',
     component: () => import('../views/AnalysisView.vue'),
+    meta: { title: 'Read a tablet photo' },
   },
-  { path: '/benchmarks', name: 'benchmarks', component: () => import('../views/BenchmarksView.vue') },
-  { path: '/profile/history', name: 'history', component: () => import('../views/HistoryView.vue') },
-  { path: '/profile/history/:id', name: 'history-detail', component: () => import('../views/HistoryDetailView.vue') },
-  { path: '/review', name: 'review', component: () => import('../views/ReviewView.vue') },
-  { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue') },
-  { path: '/box-sets/:id', name: 'box-set', component: () => import('../views/BoxSetView.vue') },
-  { path: '/tablets/:slug/compare', name: 'compare', component: () => import('../views/CompareView.vue') },
-  { path: '/tutorials/:lesson?', name: 'tutorials', component: () => import('../views/TutorialsView.vue') },
-  { path: '/queues', name: 'queues', component: () => import('../views/QueuesView.vue') },
-  { path: '/signs', name: 'signs', component: () => import('../views/SignsView.vue') },
-  { path: '/signs/:sign', name: 'sign', component: () => import('../views/SignView.vue') },
-  { path: '/editions/:id', name: 'edition', component: () => import('../views/EditionView.vue') },
-  { path: '/tablets/:slug/merge', name: 'merge', component: () => import('../views/MergeView.vue') },
-  { path: '/tablets/:slug?', name: 'tablets', component: () => import('../views/TabletsView.vue') },
-  { path: '/shared', name: 'shared', component: () => import('../views/SharedView.vue') },
+  { path: '/benchmarks', name: 'benchmarks', component: () => import('../views/BenchmarksView.vue'), meta: { title: 'Benchmarks' } },
+  { path: '/profile/history', name: 'history', component: () => import('../views/HistoryView.vue'), meta: { title: 'History' } },
+  { path: '/profile/history/:id', name: 'history-detail', component: () => import('../views/HistoryDetailView.vue'), meta: { title: 'Analysis · History' } },
+  { path: '/review', name: 'review', component: () => import('../views/ReviewView.vue'), meta: { title: 'Review' } },
+  { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue'), meta: { title: 'Admin' } },
+  { path: '/box-sets/:id', name: 'box-set', component: () => import('../views/BoxSetView.vue'), meta: { title: 'Edition copy' } },
+  { path: '/tablets/:slug/compare', name: 'compare', component: () => import('../views/CompareView.vue'), meta: { title: (to) => `Compare · ${to.params.slug}` } },
+  { path: '/tutorials/:lesson?', name: 'tutorials', component: () => import('../views/TutorialsView.vue'), meta: { title: 'Tutorials' } },
+  { path: '/queues', name: 'queues', component: () => import('../views/QueuesView.vue'), meta: { title: 'Work queues' } },
+  { path: '/signs', name: 'signs', component: () => import('../views/SignsView.vue'), meta: { title: 'Signs' } },
+  { path: '/signs/:sign', name: 'sign', component: () => import('../views/SignView.vue'), meta: { title: (to) => `${to.params.sign} · Signs` } },
+  { path: '/editions/:id', name: 'edition', component: () => import('../views/EditionView.vue'), meta: { title: 'Edition' } },
+  { path: '/tablets/:slug/merge', name: 'merge', component: () => import('../views/MergeView.vue'), meta: { title: (to) => `Merge · ${to.params.slug}` } },
+  { path: '/tablets/:slug?', name: 'tablets', component: () => import('../views/TabletsView.vue'), meta: { title: (to) => (to.params.slug ? `${to.params.slug} · Tablets` : 'Tablets') } },
+  { path: '/shared', name: 'shared', component: () => import('../views/SharedView.vue'), meta: { title: 'Shared with me' } },
   {
     path: '/login',
     name: 'login',
     component: () => import('../views/LoginView.vue'),
+    meta: { title: 'Log in' },
   },
   {
     path: '/signup',
     name: 'signup',
     component: () => import('../views/SignupView.vue'),
+    meta: { title: 'Sign up' },
+  },
+  { path: '/privacy', name: 'privacy', component: () => import('../views/PrivacyView.vue'), meta: { title: 'Privacy' } },
+  {
+    path: '/guidelines',
+    name: 'guidelines',
+    component: () => import('../views/GuidelinesView.vue'),
+    meta: { title: 'Community guidelines' },
   },
   // Invite links (invite-only sign-up) say /register?invite=…: the sign-up page, which reads it.
   { path: '/register', name: 'register', component: () => import('../views/SignupView.vue') },
@@ -55,9 +69,22 @@ const routes = [
     path: '/profile',
     name: 'profile',
     component: () => import('../views/ProfileView.vue'),
+    meta: { title: 'Profile' },
+  },
+  // Last: any other URL is a "Page not found", not a blank page.
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'not-found',
+    component: () => import('../views/NotFoundView.vue'),
+    meta: { title: 'Page not found' },
   },
 ]
 
+/** The browser tab title for a route: "<page> · Linear A Workbench", or the site name alone. */
+export function pageTitle(to) {
+  const title = typeof to.meta?.title === 'function' ? to.meta.title(to) : to.meta?.title
+  return title ? `${title} · ${SITE_NAME}` : SITE_NAME
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -73,6 +100,10 @@ router.beforeEach(async (to) => {
       // Let the page display a retryable error if the server is unavailable.
     }
   }
+})
+
+router.afterEach((to) => {
+  document.title = pageTitle(to)
 })
 
 export default router
