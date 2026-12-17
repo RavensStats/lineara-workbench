@@ -79,7 +79,7 @@ describe('Authentication forms', () => {
     vi.stubGlobal('fetch', fetch)
     const router = await render('/signup')
     expect(wrapper.get('input[name="username"]').attributes('required')).toBeDefined()
-    expect(wrapper.get('input[name="username"]').attributes('maxlength')).toBe('255')
+    expect(wrapper.get('input[name="username"]').attributes('maxlength')).toBe('64')
     await submit()
     expect(fetch).toHaveBeenCalledWith('/api/users/register', expect.objectContaining({
       body: JSON.stringify({ username: 'Developer', password: 'dev', email: 'dev@ase3.com' }),

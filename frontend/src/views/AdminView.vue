@@ -25,6 +25,8 @@ const ERROR = ref('')
 const FORBIDDEN = ref(false)
 const NOTICE = ref('')
 const SAVING = ref(null)
+const RESET = ref(null) // { username, link, expires } of the reset link made last (shown once)
+const COPIED = ref(false)
 let searched = ''
 
 const PAGES = computed(() => ({
@@ -111,6 +113,38 @@ async function toggle(user, role, event) {
     if (event?.target) event.target.checked = user[role]
   } finally {
     SAVING.value = null
+  }
+}
+
+// A one-time link for a user to set a new password (24 hours). It is shown only now.
+async function resetLink(user) {
+  ERROR.value = ''
+  NOTICE.value = ''
+  RESET.value = null
+  SAVING.value = `${user.id}-reset`
+  try {
+    const response = await sessionFetch(`/api/admin/users/${user.id}/password-reset`, {
+      method: 'POST',
+    })
+    if (!response.ok)
+      throw new Error(await detail(response, 'The reset link could not be made. Please try again.'))
+    const made = await response.json()
+    const link = made.link.startsWith('/') ? `${window.location.origin}${made.link}` : made.link
+    RESET.value = { username: user.username, link, expires: made.expires_at }
+    COPIED.value = false
+  } catch (error) {
+    ERROR.value = failure(error)
+  } finally {
+    SAVING.value = null
+  }
+}
+
+async function copyReset() {
+  try {
+    await navigator.clipboard.writeText(RESET.value.link)
+    COPIED.value = true
+  } catch {
+    ERROR.value = 'Copying failed: select the link and copy it.'
   }
 }
 
@@ -233,6 +267,36 @@ onMounted(async () => {
       </form>
 
       <p v-if="NOTICE" role="status" class="mt-6 rounded-lg bg-accent/10 p-3">{{ NOTICE }}</p>
+      <section
+        v-if="RESET"
+        class="mt-6 rounded-lg bg-accent/10 p-3"
+        aria-labelledby="reset-h"
+        data-testid="reset-link"
+      >
+        <h2 id="reset-h" class="font-semibold">Password reset link for {{ RESET.username }}</h2>
+        <p class="text-sm">
+          It works once, for 24 hours, and is shown only now. Give it to {{ RESET.username }} over a
+          channel you trust; using it logs the account out everywhere.
+        </p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <label class="sr-only" for="reset-url">Reset link</label>
+          <input
+            id="reset-url"
+            :value="RESET.link"
+            readonly
+            class="min-w-0 flex-1 rounded border border-ink/30 bg-white px-2 py-1 text-sm"
+            data-testid="reset-link-url"
+          />
+          <button
+            type="button"
+            class="cursor-pointer rounded bg-bar px-3 py-1"
+            data-testid="reset-copy"
+            @click="copyReset"
+          >
+            {{ COPIED ? 'Copied' : 'Copy' }}
+          </button>
+        </div>
+      </section>
       <p v-if="ERROR" role="alert" class="mt-6 text-worse">{{ ERROR }}</p>
       <p v-if="LOADING" role="status" class="mt-6">Loading users…</p>
       <p v-else-if="!ERROR && !USERS.length" class="mt-8 rounded-2xl bg-card p-6">
@@ -251,6 +315,7 @@ onMounted(async () => {
                 {{ role.label }}
               </th>
               <th scope="col" class="py-2 pr-4 text-center">Voting</th>
+              <th scope="col" class="py-2 pr-4 text-center">Password</th>
             </tr>
           </thead>
           <tbody>
@@ -291,6 +356,18 @@ onMounted(async () => {
                   @click="VOTING = VOTING?.id === user.id ? null : user"
                 >
                   Voting rights
+                </button>
+              </td>
+              <td class="py-2 pr-4 text-center">
+                <button
+                  type="button"
+                  class="cursor-pointer text-sm underline disabled:opacity-60"
+                  :disabled="SAVING !== null"
+                  :aria-label="`Make a password reset link for ${user.username}`"
+                  data-testid="reset-make"
+                  @click="resetLink(user)"
+                >
+                  Reset link
                 </button>
               </td>
             </tr>

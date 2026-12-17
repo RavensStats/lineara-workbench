@@ -266,7 +266,7 @@
             "type": "boolean"
           },
           "reviewer_from_env": {
-            "description": "Named in SIGN_REVIEWERS, so a reviewer whatever the role says.",
+            "description": "Named in SIGN_REVIEWERS (by id or email), so a reviewer whatever the role says.",
             "title": "Reviewer From Env",
             "type": "boolean"
           },
@@ -3629,6 +3629,19 @@
               }
             ],
             "title": "Ids"
+          },
+          "up_to": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.8446744073709552e+19,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up To"
           }
         },
         "title": "MarkRead",
@@ -4113,6 +4126,84 @@
         "title": "OverrideRequest",
         "type": "object"
       },
+      "PasswordChange": {
+        "properties": {
+          "current_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 10,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange",
+        "type": "object"
+      },
+      "PasswordReset": {
+        "properties": {
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 10,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordReset",
+        "type": "object"
+      },
+      "PasswordResetCheck": {
+        "properties": {
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ],
+        "title": "PasswordResetCheck",
+        "type": "object"
+      },
+      "PasswordResetLink": {
+        "description": "A one-time link to set a new password. It holds the token and is shown only now.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "link": {
+            "description": "Absolute when PUBLIC_BASE_URL is set, else a path on the site.",
+            "title": "Link",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link",
+          "expires_at"
+        ],
+        "title": "PasswordResetLink",
+        "type": "object"
+      },
       "Reading": {
         "description": "The reading worked out from the corrected boxes, in the same shape as an analysis.",
         "properties": {
@@ -4310,8 +4401,17 @@
               }
             ],
             "title": "Notes"
+          },
+          "version": {
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
+        "required": [
+          "version"
+        ],
         "title": "ReleaseCreate",
         "type": "object"
       },
@@ -4424,6 +4524,21 @@
           "sign"
         ],
         "title": "ReleasedBox",
+        "type": "object"
+      },
+      "ResetToken": {
+        "properties": {
+          "token": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ResetToken",
         "type": "object"
       },
       "ResolvedMention": {
@@ -4997,7 +5112,8 @@
             "enum": [
               "pending",
               "approved",
-              "rejected"
+              "rejected",
+              "superseded"
             ],
             "title": "Status",
             "type": "string"
@@ -5700,9 +5816,9 @@
             "type": "string"
           },
           "username": {
+            "description": "Usernames have 3 to 64 characters: letters, digits, dots, hyphens and underscores, starting with a letter or digit.",
             "maxLength": 255,
             "minLength": 1,
-            "pattern": "\\S",
             "title": "Username",
             "type": "string"
           }
@@ -7133,6 +7249,112 @@
         ]
       }
     },
+    "/admin/users/{user_id}/password-reset": {
+      "post": {
+        "description": "A one-time link for this account to set a new password, valid for 24 hours (shown once:\nonly the token's hash is kept). It replaces an unused earlier link. Give it to the person\nover a channel you trust; using it ends all of the account's sessions.",
+        "operationId": "create_password_reset_admin_users__user_id__password_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 18446744073709551615,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-csrf-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetLink"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Create Password Reset",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/users/{user_id}/voting": {
       "get": {
         "operationId": "voting_rights_admin_users__user_id__voting_get",
@@ -7208,7 +7430,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7332,7 +7554,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -7927,7 +8149,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8032,7 +8254,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8136,7 +8358,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8251,7 +8473,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8366,7 +8588,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8392,7 +8614,7 @@
     },
     "/box-sets/{set_id}": {
       "delete": {
-        "description": "Throw the copy away, with its history and shares. The analysis itself stays.",
+        "description": "Throw the copy away, with its history and shares. The analysis itself stays. An edition\nwith releases cannot be deleted (409): its releases are permanent, because votes, citations\nand the accepted edition point at them.",
         "operationId": "delete_box_set_box_sets__set_id__delete",
         "parameters": [
           {
@@ -8456,6 +8678,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -8676,7 +8908,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -8933,7 +9165,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -9170,7 +9402,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -9305,7 +9537,7 @@
     },
     "/box-sets/{set_id}/everyone": {
       "put": {
-        "description": "Every logged-in user's level on the copy: none, view, comment or edit.",
+        "description": "Every logged-in user's level on the copy: none, view, comment or edit. A released edition\nstays open to everyone for at least viewing (409 for none), so its releases, the votes on\nthem and their permalinks never disappear.",
         "operationId": "share_with_everyone_box_sets__set_id__everyone_put",
         "parameters": [
           {
@@ -9386,6 +9618,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -9586,7 +9828,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -9610,7 +9852,7 @@
         ]
       },
       "post": {
-        "description": "Release your edition as it is now: a numbered snapshot others can vote on and cite. Needs the\nowner or manage level; only editions (merged copies) can be released.",
+        "description": "Release your edition: a numbered snapshot others can vote on and cite. Needs the owner or\nmanage level; only editions (merged copies) can be released. `version` is the version you\nreviewed: if someone saved since, the answer is 409 and nothing is released, so a release is\nalways what its releaser saw. Releasing a version that is already released is also a 409.",
         "operationId": "release_edition_box_sets__set_id__releases_post",
         "parameters": [
           {
@@ -9710,7 +9952,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -9826,7 +10068,7 @@
     },
     "/box-sets/{set_id}/shares/{user_id}": {
       "delete": {
-        "description": "Stop sharing the copy with someone. Anyone may also remove their own access.",
+        "description": "Stop sharing the copy with someone. Anyone may also remove their own access.\n\nThis removes the person's own share only. Their level is the higher of their share and the\ncopy's level for everyone, so if everyone may view, comment or edit, they keep that level:\nthe share dialog warns about it. Removing a share that does not exist\nis not an error (204), so the request can be repeated safely.",
         "operationId": "unshare_box_sets__set_id__shares__user_id__delete",
         "parameters": [
           {
@@ -10968,7 +11210,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11244,7 +11486,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11276,7 +11518,8 @@
               "enum": [
                 "pending",
                 "approved",
-                "rejected"
+                "rejected",
+                "superseded"
               ],
               "title": "Status",
               "type": "string"
@@ -11648,7 +11891,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11759,7 +12002,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -11923,7 +12166,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           }
         },
         "summary": "Characters",
@@ -11996,7 +12239,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12063,7 +12306,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "422": {
             "content": {
@@ -12073,7 +12316,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "429": {
             "content": {
@@ -12274,7 +12517,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12513,7 +12756,7 @@
                 }
               }
             },
-            "description": "Request Entity Too Large"
+            "description": "Content Too Large"
           },
           "422": {
             "content": {
@@ -12523,7 +12766,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12868,7 +13111,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -12894,7 +13137,7 @@
     },
     "/notifications/read": {
       "post": {
-        "description": "Mark some of your notifications read (`ids`), or all of them.",
+        "description": "Mark some of your notifications read (`ids`), or all of them; `up_to` limits either to\nnotifications up to that id (send the newest one you showed).",
         "operationId": "mark_read_notifications_read_post",
         "parameters": [
           {
@@ -12963,7 +13206,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13029,7 +13272,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13112,7 +13355,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13209,7 +13452,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13292,7 +13535,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13375,7 +13618,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -13908,7 +14151,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14034,7 +14277,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14160,7 +14403,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14260,7 +14503,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14379,7 +14622,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14699,7 +14942,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14720,6 +14963,7 @@
     },
     "/tablets/{slug}/vote": {
       "delete": {
+        "description": "Withdraw your vote for this tablet. Allowed without voting rights too: a vote that is not\ncounted can still be taken back.",
         "operationId": "withdraw_vote_tablets__slug__vote_delete",
         "parameters": [
           {
@@ -14809,7 +15053,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -14933,7 +15177,7 @@
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "Unprocessable Content"
           },
           "503": {
             "content": {
@@ -15595,6 +15839,111 @@
         ]
       }
     },
+    "/users/me/password": {
+      "post": {
+        "description": "Change your password: needs the current one. Every other session of the account ends,\nand this one is replaced by a new session (use the new CSRF token). At most 10 tries an hour\nper account (429).",
+        "operationId": "change_password_users_me_password_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-csrf-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "summary": "Change Password",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/users/me/shared-copies": {
       "get": {
         "description": "Other people's corrected copies you can open, most recently changed first.",
@@ -15687,6 +16036,199 @@
         "summary": "Shared With Me",
         "tags": [
           "sharing"
+        ]
+      }
+    },
+    "/users/password-reset": {
+      "post": {
+        "description": "Set a new password with a one-time link an admin made. The link is used up, and every\nsession of the account ends. At most 10 tries an hour per client (429).",
+        "operationId": "reset_password_users_password_reset_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordReset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/password-reset/check": {
+      "post": {
+        "description": "The username a password reset link is for, while it can be used. The token is sent in the\nbody, not the URL, so it does not end up in access logs. At most 10 a minute per client.",
+        "operationId": "check_password_reset_users_password_reset_check_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Check Password Reset",
+        "tags": [
+          "users"
         ]
       }
     },

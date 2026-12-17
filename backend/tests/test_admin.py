@@ -57,12 +57,14 @@ def admin(monkeypatch, controller):
 
 
 def test_roles_come_from_the_account_and_reviewers_also_from_the_environment(monkeypatch):
-    monkeypatch.setenv("SIGN_REVIEWERS", "Legacy, other")
+    monkeypatch.setenv("SIGN_REVIEWERS", "Legacy@B.co, 42, legacy")
     assert is_admin(Account(id=1, email="a@b.co", username="x", is_admin=True))
     assert not is_admin(UserPublic(id=1, email="a@b.co", username="x"))
     assert is_reviewer(Account(id=1, email="a@b.co", username="x", is_reviewer=True))
-    assert is_reviewer(UserPublic(id=1, email="a@b.co", username="legacy"))
-    assert not is_reviewer(UserPublic(id=1, email="a@b.co", username="x"))
+    assert is_reviewer(UserPublic(id=1, email="legacy@b.co", username="x"))  # by email
+    assert is_reviewer(UserPublic(id=42, email="a@b.co", username="x"))  # by id
+    # Not by username: anyone could register a listed name.
+    assert not is_reviewer(UserPublic(id=1, email="a@b.co", username="legacy"))
 
 
 def test_session_reports_admin_and_reviewer_without_adding_fields_to_the_user(monkeypatch):
@@ -74,7 +76,7 @@ def test_session_reports_admin_and_reviewer_without_adding_fields_to_the_user(mo
 
 
 def test_admin_lists_users_with_their_roles(admin, controller, monkeypatch):
-    monkeypatch.setenv("SIGN_REVIEWERS", "anouk")
+    monkeypatch.setenv("SIGN_REVIEWERS", "anouk@ase3.com")
     response = admin.get("/admin/users", params={"q": "  ano ", "limit": 10, "offset": 20})
     assert response.status_code == 200
     assert response.json() == {
@@ -126,7 +128,7 @@ def test_database_errors_are_503(admin, controller):
 
 
 def test_reviewers_and_users_are_not_admins(monkeypatch, controller):
-    monkeypatch.setenv("SIGN_REVIEWERS", "boss")
+    monkeypatch.setenv("SIGN_REVIEWERS", "boss@ase3.com")
     with logged_in(monkeypatch, reviewer=True) as client:
         assert client.get("/admin/users").status_code == 403
         assert client.patch("/admin/users/9", json={"admin": True}).status_code == 403

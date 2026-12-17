@@ -92,13 +92,15 @@ describe('Notification bell', () => {
     expect(wrapper.find('[data-testid="notifications"]').exists()).toBe(false)
   })
 
-  it('marks everything read', async () => {
-    serve()
+  it('marks everything read, up to the newest notification shown', async () => {
+    const fetch = serve()
     await render()
     await wrapper.get('[data-testid="bell"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="read-all"]').trigger('click')
     await flushPromises()
+    const [, options] = fetch.mock.calls.find(([url]) => url === '/api/notifications/read')
+    expect(JSON.parse(options.body)).toEqual({ up_to: 3 })
     expect(wrapper.find('[data-testid="unread"]').exists()).toBe(false)
     expect(
       wrapper

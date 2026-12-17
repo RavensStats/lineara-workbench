@@ -22,6 +22,7 @@ from backend.app.data_controller.box_set_data_controller import (
     BoxSetDataController,
     MissingChange,
     NotEditable,
+    Released,
     StaleVersion,
 )
 from backend.app.data_controller.correction_data_controller import catalogue_sign
@@ -349,14 +350,24 @@ def edit_box_set(
     return _current(controller, set_id, level)
 
 
-@router.delete("/box-sets/{set_id}", status_code=status.HTTP_204_NO_CONTENT, responses=ERRORS)
+@router.delete(
+    "/box-sets/{set_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**ERRORS, 409: {"model": ApiError}},
+)
 def delete_box_set(
     set_id: Identifier, user: AuthenticatedWrite, controller: Controller
 ) -> Response:
-    """Throw the copy away, with its history and shares. The analysis itself stays."""
+    """Throw the copy away, with its history and shares. The analysis itself stays. An edition
+    with releases cannot be deleted (409): its releases are permanent, because votes, citations
+    and the accepted edition point at them."""
     access(controller, set_id, user, "owner")
     try:
         controller.delete(set_id)
+    except Released as error:
+        raise HTTPException(
+            409, "This edition has releases, which are permanent, so it cannot be deleted."
+        ) from error
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)

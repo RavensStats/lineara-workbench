@@ -5,6 +5,14 @@ import { acceptSession, loginDestination } from '../state/session'
 // Set after a registration, so the login page it opens can confirm the account was made.
 export const REGISTERED = ref(false)
 
+// The server's reason when it refuses a username (rules or a reserved name), else ''.
+function usernameProblem(body) {
+  const problem = Array.isArray(body?.detail)
+    ? body.detail.find((item) => item?.loc?.at(-1) === 'username')
+    : null
+  return typeof problem?.msg === 'string' ? problem.msg.replace(/^Value error, /, '') : ''
+}
+
 // `invite`: a ref with an invite token to register with (invite-only sign-up), sent when set.
 export function useAuth(mode, { invite = null } = {}) {
   const router = useRouter()
@@ -33,7 +41,7 @@ export function useAuth(mode, { invite = null } = {}) {
         const duplicateField = body?.detail?.field
         error.value = {
           401: 'Incorrect username or password.',
-          422: 'Please check your details.',
+          422: usernameProblem(body) || 'Please check your details.',
           429: 'Too many attempts. Please wait and try again later.',
         }[response.status] || 'The service is unavailable. Please try again later.'
         if (response.status === 403 && mode === 'register') {

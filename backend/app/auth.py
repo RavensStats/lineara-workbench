@@ -1,6 +1,7 @@
 """Opaque server sessions; CSRF tokens are bound to the HttpOnly session cookie."""
 import hashlib
 import hmac
+import logging
 import os
 from typing import Annotated
 
@@ -11,6 +12,7 @@ from mysql.connector import Error as DatabaseError
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.user import UserPublic
 
+log = logging.getLogger(__name__)
 COOKIE_NAME = "ase_session"
 SESSION_SECONDS = 86400
 session_cookie = APIKeyCookie(name=COOKIE_NAME, auto_error=False)
@@ -50,15 +52,37 @@ def current_user(response: Response, token: Annotated[str | None, Depends(sessio
 CurrentUser = Annotated[UserPublic, Depends(current_user)]
 
 
-def reviewer_from_env(username: str) -> bool:
-    """Named in SIGN_REVIEWERS (comma-separated, case-insensitive), the setting #52 started with."""
-    reviewers = {name.strip().casefold() for name in os.getenv("SIGN_REVIEWERS", "").split(",") if name.strip()}
-    return username.casefold() in reviewers
+_warned_names: set[str] = set()
+
+
+def env_reviewers() -> tuple[set[int], set[str], list[str]]:
+    """SIGN_REVIEWERS (comma-separated): user ids, emails (case-insensitive), and entries that
+    are neither. Usernames are not accepted: anyone could register a listed name that is
+    still free and become a reviewer."""
+    ids, emails, others = set(), set(), []
+    for entry in (item.strip() for item in os.getenv("SIGN_REVIEWERS", "").split(",")):
+        if entry.isdigit():
+            ids.add(int(entry))
+        elif "@" in entry:
+            emails.add(entry.casefold())
+        elif entry:
+            others.append(entry)
+    return ids, emails, others
+
+
+def reviewer_from_env(user_id: int, email: str) -> bool:
+    """Named in SIGN_REVIEWERS by user id or email, the setting #52 started with."""
+    ids, emails, others = env_reviewers()
+    for entry in others:
+        if entry not in _warned_names:
+            _warned_names.add(entry)
+            log.warning("SIGN_REVIEWERS lists %r, which is not a user id or email; ignored", entry)
+    return user_id in ids or email.strip().casefold() in emails
 
 
 def is_reviewer(user: UserPublic) -> bool:
-    """Reviewers of sign corrections: the reviewer role, or a username in SIGN_REVIEWERS."""
-    return bool(getattr(user, "is_reviewer", False)) or reviewer_from_env(user.username)
+    """Reviewers of sign corrections: the reviewer role, or an id or email in SIGN_REVIEWERS."""
+    return bool(getattr(user, "is_reviewer", False)) or reviewer_from_env(user.id, user.email)
 
 
 def is_admin(user: UserPublic) -> bool:

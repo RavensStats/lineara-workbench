@@ -77,7 +77,7 @@ def owner(monkeypatch):
 
 @pytest.fixture
 def reviewer(monkeypatch):
-    monkeypatch.setenv("SIGN_REVIEWERS", "someone, Reviewer")
+    monkeypatch.setenv("SIGN_REVIEWERS", "someone@ase3.com, Reviewer@ase3.com")
     with login(monkeypatch, "reviewer") as client:
         yield client
 
@@ -217,14 +217,14 @@ def test_database_failure_is_a_clear_503(owner, monkeypatch):
 
 
 def test_the_session_tells_the_frontend_who_reviews(owner, monkeypatch):
-    monkeypatch.setenv("SIGN_REVIEWERS", "someone")
-    assert owner.get("/users/me").json()["reviewer"] is False
-    monkeypatch.setenv("SIGN_REVIEWERS", "someone, OWNER")
+    monkeypatch.setenv("SIGN_REVIEWERS", "someone@ase3.com, owner")
+    assert owner.get("/users/me").json()["reviewer"] is False  # a username is not enough
+    monkeypatch.setenv("SIGN_REVIEWERS", "someone@ase3.com, OWNER@ase3.com")
     assert owner.get("/users/me").json()["reviewer"] is True
 
 
 def test_review_is_for_listed_reviewers_only(owner, monkeypatch):
-    monkeypatch.setenv("SIGN_REVIEWERS", "reviewer")
+    monkeypatch.setenv("SIGN_REVIEWERS", "reviewer@ase3.com")
     review = MagicMock()
     monkeypatch.setattr(CorrectionDataController, "review", review)
     assert owner.get("/corrections").status_code == 403
@@ -347,7 +347,7 @@ def test_a_review_that_changes_nothing_says_why(monkeypatch, author, expected):
     cursor = fake_connection(monkeypatch, {**ROW, "author_id": author}, rowcount=0)
     with pytest.raises(expected):
         CorrectionDataController().review(9, 7, "approved")
-    assert "author_id <> %s" in cursor.queries[0]
+    assert any("author_id <> %s" in query for query in cursor.queries)
 
 
 def test_export_gives_pixel_boxes_like_the_training_annotations(monkeypatch):
