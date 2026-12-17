@@ -62,10 +62,15 @@ class NotificationDataController(DataController):
         )
         return int(rows[0]["n"]) if rows else 0
 
-    def mark_read(self, user_id: int, ids: list[int] | None) -> None:
-        """Mark the given notifications read, or all of the user's when `ids` is None."""
+    def mark_read(self, user_id: int, ids: list[int] | None, up_to: int | None = None) -> None:
+        """Mark the given notifications read, or all of the user's when `ids` is None; with
+        `up_to`, only those up to that id (the newest the user was shown), so one that arrived
+        after the list was shown stays unread."""
         query = "UPDATE notification SET read_at = %s WHERE user_id = %s AND read_at IS NULL"
         params: tuple = (_now(), user_id)
+        if up_to is not None:
+            query += " AND id <= %s"
+            params += (up_to,)
         if ids is not None:
             if not ids:
                 return

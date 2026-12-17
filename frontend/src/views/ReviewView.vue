@@ -11,7 +11,15 @@ const STATUSES = [
   { value: 'pending', label: 'To review' },
   { value: 'approved', label: 'Approved' },
   { value: 'rejected', label: 'Rejected' },
+  { value: 'superseded', label: 'Superseded' },
 ]
+
+// Superseded: another correction of the same sign was approved, so only that label is used.
+const STATUS_LABELS = {
+  approved: 'Approved',
+  rejected: 'Rejected',
+  superseded: 'Superseded by a later approval',
+}
 
 const router = useRouter()
 const STATUS = ref('pending')
@@ -257,7 +265,7 @@ onMounted(() => {
                 </button>
               </div>
               <span v-else class="text-sm font-medium">{{
-                item.status === 'approved' ? 'Approved' : 'Rejected'
+                STATUS_LABELS[item.status] ?? item.status
               }}</span>
             </li>
           </ul>

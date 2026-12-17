@@ -36,6 +36,15 @@ def fresh_rate_limits():
     ):
         limit.reset()
     NOTIFIER.reset()
+    from backend.app.rate_limit import (
+        ACCOUNT_BACKOFF,
+        FAILED_LOGIN_PAIRS,
+        KNOWN_CLIENTS,
+        PASSWORD_CHANGES,
+    )
+
+    for limit in (ACCOUNT_BACKOFF, FAILED_LOGIN_PAIRS, KNOWN_CLIENTS, PASSWORD_CHANGES):
+        limit.reset()
 
 
 class RecordedNotifications:

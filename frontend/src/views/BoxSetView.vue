@@ -377,6 +377,7 @@ watch(() => route.params.id, load, { immediate: true })
       :set-id="copy.id"
       :can-release="CAN_SHARE"
       :dirty="dirty"
+      :version="copy.version"
       class="mt-4 max-w-xl"
       @released="copy.everyone = copy.everyone === 'none' ? 'view' : copy.everyone"
     />

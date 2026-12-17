@@ -4,11 +4,15 @@ A sliding window per key: at most `limit` events in `seconds`. The counts live i
 process's memory, so they reset on restart and are per worker; that is enough to stop a
 script hammering one server, and a deployment with several workers can put a shared limit
 (e.g. at the reverse proxy) in front.
+
+Use `hit`: it checks and records in one step under the lock, so concurrent requests cannot all
+pass the check before any of them is recorded. An attempt counts when it is let through; a
+caller that should not count a success (a login) takes it back with `forget`.
 """
 
 import ipaddress
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from threading import Lock
 
 from fastapi import HTTPException
@@ -47,9 +51,10 @@ class RateLimit:
             self._recent(key, now).append(now)
             self._forget_idle()
 
-    def hit(self, key: str, message: str) -> None:
-        """Check and record one event under one lock, so a concurrent burst cannot all pass
-        the check before any of it is recorded. Raises 429 with Retry-After when over."""
+    def hit(self, key: str, message: str) -> float:
+        """Check and count one attempt for `key` under one lock (so a concurrent burst cannot all
+        pass the check first), or raise 429 with Retry-After (counting nothing) when
+        it is over the limit. Returns the attempt's stamp, for `forget`."""
         now = time.monotonic()
         with self._lock:
             events = self._recent(key, now)
@@ -58,6 +63,22 @@ class RateLimit:
                 raise HTTPException(429, message, headers={"Retry-After": str(int(wait) + 1)})
             events.append(now)
             self._forget_idle()
+            return now
+
+    def forget(self, key: str, stamp: float | None = None) -> None:
+        """Take back one attempt counted by `hit` (e.g. a login that succeeded): the one with
+        `stamp` if given (exact even when parallel attempts interleave), else the latest."""
+        with self._lock:
+            events = self._events.get(key)
+            if not events:
+                return
+            if stamp is None:
+                events.pop()
+                return
+            try:
+                events.remove(stamp)
+            except ValueError:
+                pass  # already expired
 
     def check(self, key: str, message: str) -> None:
         """Raise 429 with Retry-After when `key` is over the limit."""
@@ -68,6 +89,68 @@ class RateLimit:
     def reset(self) -> None:
         with self._lock:
             self._events.clear()
+
+
+class Backoff:
+    """Failures per key in a sliding window. The first `free` cost nothing; after that each
+    attempt must wait `base * 2**(failures - free)` seconds (at most `cap`) after the last one.
+
+    Unlike a hard lock, the owner of the key is never shut out for long, and a guesser gets
+    only a few tries an hour."""
+
+    def __init__(self, free: int, seconds: float, base: float, cap: float) -> None:
+        self.free, self.seconds, self.base, self.cap = free, seconds, base, cap
+        self._failures = RateLimit(limit=10**9, seconds=seconds)
+
+    def wait(self, key: str) -> float:
+        now = time.monotonic()
+        with self._failures._lock:
+            events = self._failures._recent(key, now)
+            if len(events) < self.free:
+                return 0.0
+            delay = min(self.base * 2 ** (len(events) - self.free), self.cap)
+            return max(events[-1] + delay - now, 0.0)
+
+    def check(self, key: str, message: str) -> None:
+        wait = self.wait(key)
+        if wait:
+            raise HTTPException(429, message, headers={"Retry-After": str(int(wait) + 1)})
+
+    def record(self, key: str) -> None:
+        self._failures.record(key)
+
+    def clear(self, key: str) -> None:
+        with self._failures._lock:
+            self._failures._events.pop(key, None)
+
+    def reset(self) -> None:
+        self._failures.reset()
+
+
+class KnownClients:
+    """(account, client) pairs that logged in successfully lately: they skip the per-account
+    backoff, so someone guessing an account's password cannot keep its owner out."""
+
+    def __init__(self, seconds: float, size: int = 100_000) -> None:
+        self.seconds, self.size = seconds, size
+        self._seen: OrderedDict[str, float] = OrderedDict()
+        self._lock = Lock()
+
+    def add(self, key: str) -> None:
+        with self._lock:
+            self._seen[key] = time.monotonic()
+            self._seen.move_to_end(key)
+            while len(self._seen) > self.size:
+                self._seen.popitem(last=False)
+
+    def __contains__(self, key: str) -> bool:
+        with self._lock:
+            seen = self._seen.get(key)
+            return seen is not None and time.monotonic() - seen < self.seconds
+
+    def reset(self) -> None:
+        with self._lock:
+            self._seen.clear()
 
 
 def client_key(request) -> str:
@@ -85,8 +168,15 @@ def client_key(request) -> str:
     return f"address:{address}"
 
 
-# Failed logins per account and per client address.
-FAILED_LOGINS = RateLimit(limit=10, seconds=15 * 60)
+# Login attempts (failed ones; a success is forgotten) per client address or IPv6 /64, and per
+# account and client. Every account also has a backoff across all clients after 10 failures in
+# 15 minutes, which clients that logged in to it lately skip.
+FAILED_LOGINS = RateLimit(limit=30, seconds=15 * 60)
+FAILED_LOGIN_PAIRS = RateLimit(limit=10, seconds=15 * 60)
+ACCOUNT_BACKOFF = Backoff(free=10, seconds=15 * 60, base=2, cap=5 * 60)
+KNOWN_CLIENTS = KnownClients(seconds=30 * 24 * 60 * 60)
+# Password changes and resets per client address (each hashes a password).
+PASSWORD_CHANGES = RateLimit(limit=10, seconds=60 * 60)
 # Comments on corrected copies per user.
 COMMENTS = RateLimit(limit=10, seconds=60)
 # Uploads per user per day (each keeps up to 10 MB on disk and runs the reader).

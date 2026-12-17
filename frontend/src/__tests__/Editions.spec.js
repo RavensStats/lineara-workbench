@@ -132,6 +132,25 @@ describe('Editions panel', () => {
     expect(wrapper.find('[data-testid="choose"]').exists()).toBe(false) // not an admin
   })
 
+  it('lets you withdraw a vote without voting rights, but not back another', async () => {
+    const fetch = serve({
+      'GET /api/tablets/HT-13/editions': () =>
+        json({ ...PAGE, voting: { allowed: false, reason: 'Your voting rights were removed.' } }),
+      'DELETE /api/tablets/HT-13/vote': () =>
+        json({ ...PAGE, my_vote: null, voting: { allowed: false, reason: 'removed' } }),
+    })
+    await mountWith(EditionsPanel, { slug: 'HT-13' })
+    expect(wrapper.find('[data-testid="back"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="withdraw"]').trigger('click')
+    await flushPromises()
+    expect(
+      fetch.mock.calls.some(
+        ([url, o]) => url === '/api/tablets/HT-13/vote' && o?.method === 'DELETE',
+      ),
+    ).toBe(true)
+    expect(wrapper.find('[data-testid="withdraw"]').exists()).toBe(false)
+  })
+
   it('lets an admin choose an edition over the vote only with a reason', async () => {
     const fetch = serve(
       {
@@ -182,7 +201,7 @@ describe('Release panel', () => {
       'GET /api/box-sets/4/releases': () => json([]),
       'POST /api/box-sets/4/releases': () => json({ id: 9, number: 1 }, 201),
     })
-    await mountWith(ReleasePanel, { setId: 4, canRelease: true, dirty: true })
+    await mountWith(ReleasePanel, { setId: 4, canRelease: true, dirty: true, version: 6 })
     await wrapper.get('[data-testid="release-open"]').trigger('click')
     expect(wrapper.get('[data-testid="release-confirm"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[role="alert"]').text()).toContain('Save your changes first')
@@ -193,7 +212,7 @@ describe('Release panel', () => {
     const [, options] = fetch.mock.calls.find(
       ([url, o]) => url === '/api/box-sets/4/releases' && o?.method === 'POST',
     )
-    expect(JSON.parse(options.body)).toEqual({ notes: 'First agreed reading' })
+    expect(JSON.parse(options.body)).toEqual({ version: 6, notes: 'First agreed reading' })
     expect(wrapper.emitted('released')[0][0]).toEqual({ id: 9, number: 1 })
   })
 
@@ -202,7 +221,7 @@ describe('Release panel', () => {
       'GET /api/box-sets/4/releases': () =>
         json([release(9, { number: 2, notes: 'Line 2 fixed' }), release(8)]),
     })
-    await mountWith(ReleasePanel, { setId: 4, canRelease: false })
+    await mountWith(ReleasePanel, { setId: 4, canRelease: false, version: 0 })
     expect(
       wrapper.findAll('[data-testid="release"]').map((row) => row.text().split(' · ')[0]),
     ).toEqual(['Release 2', 'Release 1'])

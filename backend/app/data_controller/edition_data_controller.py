@@ -2,9 +2,31 @@
 The rules (who may vote, which edition is accepted) are in backend/app/routes/edition_routes.py."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 
-from backend.app.data_controller.data_controller import DataController
+from mysql.connector.errors import IntegrityError
+
+from backend.app.data_controller.data_controller import Conflict, DataController, transition
+
+ER_DUP_ENTRY = 1062
+
+
+class StaleEdition(Conflict):
+    """The edition was saved since the releaser saw it."""
+
+
+class NothingNewToRelease(Conflict):
+    """The latest release already froze the edition's current version."""
+
+
+class AlreadySo(Conflict):
+    """The account's voting rights already are what the admin asked for."""
+
+
+class OverrideRace(Conflict):
+    """Another admin set the tablet's override at the same time."""
+
 
 RELEASE_COLUMNS = (
     "r.id, r.set_id, r.number, r.tablet_slug, r.title, r.notes, r.version, r.width, r.height, r.boxes, "
@@ -29,19 +51,38 @@ def _decoded(row: dict) -> dict:
 class EditionDataController(DataController):
     # Releases.
 
-    def create_release(self, set_id: int, created_by: int, snapshot: dict) -> int:
-        """Release the edition as it is now (number = the next one), and open it to everyone
-        for viewing if it was private, since a release is for others to vote on."""
+    def create_release(
+        self, set_id: int, created_by: int, version: int, snapshot_of: Callable[[], dict]
+    ) -> int:
+        """Release the edition at `version`, the version the releaser saw (number = the next one),
+        and open it to everyone for viewing if it was private, since a release is for others to
+        vote on.
+
+        The edition's row stays locked from the version check to the insert, so no save can land
+        in between: `snapshot_of()` is called under that lock and sees exactly `version`.
+        Raises StaleEdition when the edition is at another version, and NothingNewToRelease when
+        the latest release already froze this version."""
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT everyone FROM box_set WHERE id = %s FOR UPDATE", (set_id,))
-                cursor.fetchone()
                 cursor.execute(
-                    "SELECT COALESCE(MAX(number), 0) + 1 AS next FROM edition_release WHERE set_id = %s",
+                    "SELECT version, everyone FROM box_set WHERE id = %s FOR UPDATE", (set_id,)
+                )
+                locked = cursor.fetchone()
+                if locked is None or locked["version"] != version:
+                    raise StaleEdition()
+                cursor.execute(
+                    "SELECT number, version FROM edition_release WHERE set_id = %s "
+                    "ORDER BY number DESC LIMIT 1",
                     (set_id,),
                 )
-                number = cursor.fetchone()["next"]
+                latest = cursor.fetchone()
+                if latest is not None and latest["version"] == version:
+                    raise NothingNewToRelease()
+                number = (latest["number"] if latest else 0) + 1
+                snapshot = snapshot_of()
+                if snapshot["version"] != version:  # cannot happen while the row is locked
+                    raise StaleEdition()
                 cursor.execute(
                     "INSERT INTO edition_release (set_id, number, tablet_slug, title, notes, version, width, height, "
                     "boxes, merged_from, contributors, created_by, created_at) "
@@ -220,11 +261,16 @@ class EditionDataController(DataController):
                     "WHERE tablet_slug = %s AND cleared_at IS NULL",
                     (stamp, admin_id, "Replaced: " + comment, slug),
                 )
-                cursor.execute(
-                    "INSERT INTO edition_override (tablet_slug, release_id, admin_id, comment, created_at) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (slug, release_id, admin_id, comment, stamp),
-                )
+                try:
+                    cursor.execute(
+                        "INSERT INTO edition_override (tablet_slug, release_id, admin_id, comment, created_at) "
+                        "VALUES (%s, %s, %s, %s, %s)",
+                        (slug, release_id, admin_id, comment, stamp),
+                    )
+                except IntegrityError as error:  # uq_override_active: another admin's won
+                    if error.errno == ER_DUP_ENTRY:
+                        raise OverrideRace() from error
+                    raise
             finally:
                 cursor.close()
 
@@ -253,14 +299,24 @@ class EditionDataController(DataController):
         return {**rows[0], "can_vote": bool(rows[0]["can_vote"])} if rows else None
 
     def set_voting_rights(self, user_id: int, admin_id: int, can_vote: bool, reason: str) -> bool:
-        """Grant or remove; False when there is no such user. The change and its reason are kept."""
+        """Grant or remove; False when there is no such user. The change and its reason are kept.
+        Raises AlreadySo when the rights already are `can_vote` (nothing is logged twice)."""
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
-                cursor.execute("UPDATE `user` SET can_vote = %s WHERE id = %s", (can_vote, user_id))
-                cursor.execute("SELECT id FROM `user` WHERE id = %s", (user_id,))
-                if cursor.fetchone() is None:
-                    return False
+                try:
+                    transition(
+                        cursor,
+                        "user",
+                        {"id": user_id},
+                        {"can_vote": not can_vote},
+                        {"can_vote": can_vote},
+                    )
+                except Conflict:
+                    cursor.execute("SELECT id FROM `user` WHERE id = %s", (user_id,))
+                    if cursor.fetchone() is None:
+                        return False
+                    raise AlreadySo() from None
                 cursor.execute(
                     "INSERT INTO vote_right_change (user_id, admin_id, granted, reason, created_at) "
                     "VALUES (%s, %s, %s, %s, %s)",

@@ -34,7 +34,8 @@ AnalysisController = Annotated[AnalysisDataController, Depends(get_analysis_data
              })
 def analyze(file: UploadFile, analysis_data_controller: AnalysisController, user: AuthenticatedWrite) -> SavedAnalysisResult:
     # Each upload keeps up to 10 MB on disk and runs the reader: a day's allowance per user (#98).
-    UPLOADS.check(f"user:{user.id}", "You have uploaded a lot of images today. Please try again tomorrow.")
+    # Counted when let through (checked and recorded at once, so parallel uploads cannot all pass).
+    UPLOADS.hit(f"user:{user.id}", "You have uploaded a lot of images today. Please try again tomorrow.")
     image_bytes = file.file.read(MAX_FILESIZE + 1)
     if len(image_bytes) > MAX_FILESIZE:
         raise HTTPException(
@@ -87,7 +88,6 @@ def analyze(file: UploadFile, analysis_data_controller: AnalysisController, user
                                                        image_bytes=image_bytes)
     except (DatabaseError, OSError) as error:
         raise HTTPException(503, "The analysis could not be saved. Please try again.") from error
-    UPLOADS.record(f"user:{user.id}")
     return SavedAnalysisResult(**result.model_dump(), analysis_id=saved.id, created_at=saved.created_at)
 
 

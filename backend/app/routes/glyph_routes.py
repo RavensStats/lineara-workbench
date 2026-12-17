@@ -293,14 +293,13 @@ def sketch(
 
     Public, limited to 60 sketches a minute per address; the image is not stored.
     """
-    SKETCHES.check(
+    SKETCHES.hit(
         f"address:{request.client.host if request.client else 'unknown'}",
         "Too many sketch searches. Try again in a minute.",
     )
     data = file.file.read(MAX_SKETCH_BYTES + 1)
     if len(data) > MAX_SKETCH_BYTES:
         raise HTTPException(413, "The sketch is larger than 256 KB.")
-    SKETCHES.record(f"address:{request.client.host if request.client else 'unknown'}")
     try:
         found = sketch_search.candidates(data, top=limit)
     except glyphembed.BadCrop as error:

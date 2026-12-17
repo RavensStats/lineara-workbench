@@ -15,8 +15,9 @@ mysql -h 127.0.0.1 -P 3306 -u YOUR_MYSQL_USER -p ase3 < backend/app/database/mig
 ```
 
 Reviewers have the reviewer role, which admins grant on the **Admin** page (see
-[roles](roles.md)), or are listed in `SIGN_REVIEWERS` in `.env`, comma-separated and
-case-insensitive. The seeded `dev` account has the role, and `.env.example` also lists it.
+[roles](roles.md)), or are listed in `SIGN_REVIEWERS` in `.env` by user id or email,
+comma-separated and case-insensitive. The development account has the role, and `.env.example`
+also lists its email.
 
 ## Reviewing
 
