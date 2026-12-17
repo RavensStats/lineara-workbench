@@ -85,7 +85,9 @@ class BoxSetDataController(DataController):
         Without `new`, the look-up and the insert run in one transaction under a lock on the
         owner's row, so two tabs (or a double click) asking at once get the same copy."""
         if new:
-            return self._insert(owner_id, None, slug, start, width, height, signs, title=title), True
+            return self._insert(
+                owner_id, None, slug, start, width, height, signs, title=title
+            ), True
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:

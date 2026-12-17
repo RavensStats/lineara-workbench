@@ -296,7 +296,9 @@ def test_invite_mode_needs_an_invite(invite_mode, public, store):
 
 def test_an_invite_registers_its_email_once(invite_mode, public, store):
     _, token = store.create_invite("ada@example.org", ADMIN_ID)
-    assert public.post("/invites/check", json={"token": token}).json() == {"email": "ada@example.org"}
+    assert public.post("/invites/check", json={"token": token}).json() == {
+        "email": "ada@example.org"
+    }
     assert register(public, token, email="  ADA@Example.org ").status_code == 201
     # Used: the link and a second registration both fail.
     assert public.post("/invites/check", json={"token": token}).status_code == 404
@@ -766,7 +768,9 @@ def test_a_new_invite_revokes_older_active_ones_for_the_same_email(
     second = admin.post("/admin/invites", json={"email": "ADA@example.org"}).json()["link"]
     admin.post("/admin/invites", json={"email": "bob@example.org"})
     assert public.post("/invites/check", json={"token": token_of(first)}).status_code == 404
-    assert public.post("/invites/check", json={"token": token_of(second)}).json() == {"email": "ada@example.org"}
+    assert public.post("/invites/check", json={"token": token_of(second)}).json() == {
+        "email": "ada@example.org"
+    }
     active = admin.get("/admin/invites").json()["items"]
     assert sorted(i["email"] for i in active) == ["ada@example.org", "bob@example.org"]
 

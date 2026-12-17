@@ -52,7 +52,9 @@ def test_sharing_again_at_the_same_level_notifies_nobody(fake, monkeypatch, noti
 
 
 def test_a_share_is_read_and_written_under_the_copys_row_lock(monkeypatch):
-    _connection, cursor, connects = sql(monkeypatch, fetchall=[[{"user_id": 9, "permission": "view"}]])
+    _connection, cursor, connects = sql(
+        monkeypatch, fetchall=[[{"user_id": 9, "permission": "view"}]]
+    )
     assert BoxSetDataController().set_share(1, 9, "view", 7, by_owner=True) == "same"
     run = statements(cursor)
     assert len(connects) == 1 and run[0] == "SELECT id FROM box_set WHERE id = %s FOR UPDATE"
@@ -118,7 +120,9 @@ def test_routes_refuse_a_manager_changing_a_manager(fake, monkeypatch):
 
 def test_a_thread_on_a_deleted_box_is_marked_and_revives_with_the_box(fake, monkeypatch):
     with login(monkeypatch, OWNER) as owner:
-        assert owner.post("/box-sets/1/comments", json={"box_id": 2, "body": "Ro?"}).status_code == 201
+        assert (
+            owner.post("/box-sets/1/comments", json={"box_id": 2, "body": "Ro?"}).status_code == 201
+        )
         owner.post("/box-sets/1/comments", json={"body": "Worn."})
         fake.boxes[2]["deleted"] = True  # the box is deleted (undo would set it back)
         listed = owner.get("/box-sets/1/comments").json()
@@ -320,8 +324,9 @@ def test_the_sweep_script_reads_every_referenced_key(monkeypatch, capsys):
     monkeypatch.setattr(
         module.image_storage,
         "sweep_orphans",
-        lambda known, seconds, remove: seen.update(known=known, seconds=seconds, remove=remove)
-        or ["b" * 32 + ".png"],
+        lambda known, seconds, remove: (
+            seen.update(known=known, seconds=seconds, remove=remove) or ["b" * 32 + ".png"]
+        ),
     )
     assert module.main(["--dry-run", "--hours", "2"]) == 0
     assert seen == {"known": {"a" * 32 + ".png"}, "seconds": 7200.0, "remove": False}
@@ -358,6 +363,9 @@ def test_only_the_voting_rights_transition_writes_can_vote():
     writers = sorted(
         path.relative_to(app).as_posix()
         for path in app.rglob("*.py")
-        if re.search(r"can_vote\s*=\s*%s|SET\s+can_vote|\{\"can_vote\": can_vote\}", path.read_text(encoding="utf-8"))
+        if re.search(
+            r"can_vote\s*=\s*%s|SET\s+can_vote|\{\"can_vote\": can_vote\}",
+            path.read_text(encoding="utf-8"),
+        )
     )
     assert writers == ["data_controller/edition_data_controller.py"]
