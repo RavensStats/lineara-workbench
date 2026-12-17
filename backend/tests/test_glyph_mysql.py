@@ -39,7 +39,7 @@ def test_comment_round_trip_ownership_and_cascade(monkeypatch):
                 payload = {
                     "username": f"glyph-{name}-{index}",
                     "email": f"{name}-{index}@ase3.com",
-                    "password": "secret",
+                    "password": "secret-password",
                 }
                 registration = client.post("/users/register", json=payload)
                 assert registration.status_code == 201

@@ -1,17 +1,33 @@
 import hashlib
 import hmac
 import secrets
-from datetime import datetime
+import unicodedata
+from datetime import datetime, timedelta
 
 from mysql.connector.errors import IntegrityError
 from mysql.connector.errorcode import ER_DUP_ENTRY
 
 from backend.app.data_controller.data_controller import DataController
+from backend.app.invites import use_invite
 from backend.app.model.user import Account, User, UserPublic
 
 
 _PASSWORD_SCHEME = "pbkdf2_sha256"
 _PASSWORD_ITERATIONS = 600_000
+# Checked when no account matches a login, so that answer takes as long as a wrong password
+# (no one can tell from the timing which emails and usernames have accounts). Its password is
+# random and was thrown away.
+_DUMMY_HASH = (
+    "pbkdf2_sha256$600000$45b9f174fdf01b83f05a04a582c7cf4f$"
+    "d204eab01c7d38367f3e42043a18a58f494a75ed61b3fa044054dda2bfbf8cf9"
+)
+# The hash of the old seeded development account's password `dev` (dev-seed.sql). The startup
+# check (preflight.py) refuses to run in production while any account has it.
+DEV_SEED_HASH = (
+    "pbkdf2_sha256$600000$c131c210dfbcd7f1103c170d34f25f56$"
+    "200b07591435d567598aecf533471cd64e06fefa58c8c1332b56822a8c740c6c"
+)
+RESET_HOURS = 24  # an admin's password reset link works once within this time
 
 class DuplicateUserError(Exception):
     """Raised when an email or username is already registered."""
@@ -31,11 +47,12 @@ def _normalize_email(email: str) -> str:
 
 def _normalize_username(username: str) -> str:
     """
-    Trims surrounding whitespace; MySQL's configured collation compares case-insensitively.
+    NFKC-normalises (full-width and other compatibility forms become plain letters) and trims
+    surrounding whitespace; MySQL's configured collation compares case-insensitively.
     :param username:
     :return: Username without surrounding whitespace
     """
-    return username.strip()
+    return unicodedata.normalize("NFKC", username).strip()
 
 class LastAdmin(Exception):
     """Removing this admin role would leave the site without an admin."""
@@ -221,12 +238,14 @@ class UserDataController(DataController):
     #endregion
 
     #region setter
-    def create_user(self, email: str, username: str, password: str) -> User:
+    def create_user(self, email: str, username: str, password: str, invite: str | None = None) -> User:
         """
         Creates a new user using email, username, and password.
         :param email:
         :param username:
         :param password:
+        :param invite: an invite token to use up in the same transaction (invite-only sign-up);
+            raises InvalidInvite, and creates nothing, unless it is valid and for this email
         :return:
         """
         normalized_email = _normalize_email(email)
@@ -237,6 +256,7 @@ class UserDataController(DataController):
             with self.connection() as connection:
                 cursor = connection.cursor()
                 try:
+                    invite_id = use_invite(cursor, invite, normalized_email) if invite else None
                     cursor.execute(
                         """
                         INSERT INTO `user` (email, username, password)
@@ -245,6 +265,8 @@ class UserDataController(DataController):
                         (normalized_email, normalized_username, password_hash),
                     )
                     user_id = cursor.lastrowid
+                    if invite_id is not None:
+                        cursor.execute("UPDATE invite SET used_by = %s WHERE id = %s", (user_id, invite_id))
                 finally:
                     cursor.close()
         except IntegrityError as error:
@@ -277,9 +299,126 @@ class UserDataController(DataController):
             user = self.get_by_email(email)
         elif username is not None:
             user = self.get_by_username(username)
-        if user is None or not verify_password(password, user.password):
+        if user is None:
+            verify_password(password, _DUMMY_HASH)  # the same cost as a wrong password
+            return None
+        if not verify_password(password, user.password):
             return None
         return user
+
+    def account_id(self, email: str | None, username: str | None) -> int | None:
+        """The id of the account a login names (by email, else username), or None.
+
+        The database's collation finds the same row for case, accent and width variants, so
+        keying login limits on this id covers every spelling of one account."""
+        if email is not None:
+            column, value = "email", _normalize_email(email)
+        elif username is not None:
+            column, value = "username", _normalize_username(username)
+        else:
+            return None
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(f"SELECT id FROM `user` WHERE {column} = %s LIMIT 1", (value,))
+                row = cursor.fetchone()
+            finally:
+                cursor.close()
+        return int(row["id"]) if row else None
+
+    def password_hash(self, user_id: int) -> str | None:
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT password FROM `user` WHERE id = %s", (user_id,))
+                row = cursor.fetchone()
+            finally:
+                cursor.close()
+        return row["password"] if row else None
+
+    def change_password(self, user_id: int, password: str, keep_session: str | None = None) -> None:
+        """Set a new password and end every session of the account except `keep_session` (the
+        token hash of the one that made the change, if any)."""
+        password_hash = hash_password(password)
+        with self.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("UPDATE `user` SET password = %s WHERE id = %s", (password_hash, user_id))
+                cursor.execute(
+                    "DELETE FROM user_session WHERE user_id = %s AND token_hash <> %s",
+                    (user_id, keep_session or ""),
+                )
+            finally:
+                cursor.close()
+
+    # Password reset links, made by an admin (like invite links: only the token's hash is kept)
+
+    def create_password_reset(self, user_id: int, admin_id: int | None, digest: str,
+                              now: datetime) -> datetime | None:
+        """Store a reset link for this account, replacing any unused one; its expiry, or None
+        if there is no such account."""
+        expires = now + timedelta(hours=RESET_HOURS)
+        with self.connection() as connection:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("SELECT id FROM `user` WHERE id = %s", (user_id,))
+                if cursor.fetchone() is None:
+                    return None
+                cursor.execute(
+                    "DELETE FROM password_reset WHERE user_id = %s AND used_at IS NULL", (user_id,)
+                )
+                cursor.execute(
+                    "INSERT INTO password_reset (token_hash, user_id, created_by, created_at, expires_at) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (digest, user_id, admin_id, now, expires),
+                )
+            finally:
+                cursor.close()
+        return expires
+
+    def password_reset_user(self, digest: str, now: datetime) -> str | None:
+        """The username a usable reset link is for, or None."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    "SELECT u.username FROM password_reset r JOIN `user` u ON u.id = r.user_id "
+                    "WHERE r.token_hash = %s AND r.used_at IS NULL AND r.expires_at > %s",
+                    (digest, now),
+                )
+                row = cursor.fetchone()
+            finally:
+                cursor.close()
+        return row["username"] if row else None
+
+    def reset_password(self, digest: str, password: str, now: datetime) -> bool:
+        """Use a reset link: set the new password and end every session, in one transaction.
+        False when the link is unknown, used or expired (nothing changes)."""
+        password_hash = hash_password(password)
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    "SELECT id, user_id FROM password_reset WHERE token_hash = %s "
+                    "AND used_at IS NULL AND expires_at > %s FOR UPDATE",
+                    (digest, now),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    return False
+                cursor.execute(
+                    "UPDATE password_reset SET used_at = %s WHERE id = %s AND used_at IS NULL",
+                    (now, row["id"]),
+                )
+                if cursor.rowcount != 1:
+                    return False
+                cursor.execute(
+                    "UPDATE `user` SET password = %s WHERE id = %s", (password_hash, row["user_id"])
+                )
+                cursor.execute("DELETE FROM user_session WHERE user_id = %s", (row["user_id"],))
+            finally:
+                cursor.close()
+        return True
     #endregion
 
     def create_session(self, user_id: int, token_hash: str, expires_at: datetime) -> None:

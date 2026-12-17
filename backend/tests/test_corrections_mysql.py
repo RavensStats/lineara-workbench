@@ -21,7 +21,7 @@ def test_corrections_are_kept_reviewed_and_exported(monkeypatch):
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "0")
     monkeypatch.setattr(AnalysisDataController, "analyze", lambda *a, **kw: result())
     name = uuid4().hex
-    monkeypatch.setenv("SIGN_REVIEWERS", f"corrections-{name}-2")
+    monkeypatch.setenv("SIGN_REVIEWERS", f"{name}-2@ase3.com")
     controller = UserDataController()
     users = []
     try:
@@ -32,7 +32,7 @@ def test_corrections_are_kept_reviewed_and_exported(monkeypatch):
             payload = {
                 "username": f"corrections-{name}-{index}",
                 "email": f"{name}-{index}@ase3.com",
-                "password": "secret",
+                "password": "secret-password",
             }
             registration = client.post("/users/register", json=payload)
             assert registration.status_code == 201

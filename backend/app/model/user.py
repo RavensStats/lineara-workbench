@@ -1,6 +1,9 @@
+import re
+import unicodedata
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class User(BaseModel):
@@ -14,10 +17,54 @@ class User(BaseModel):
     is_reviewer: bool = False
 
 
+MIN_PASSWORD = 10  # new accounts; logging in accepts any length, for accounts made before
+
+# New usernames: 3 to 64 letters, digits, dots, hyphens and underscores, starting with a letter
+# or digit (no look-alike letters, and nothing a spreadsheet reads as a formula).
+USERNAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{2,63}")
+USERNAME_RULE = (
+    "Usernames have 3 to 64 characters: letters, digits, dots, hyphens and underscores, "
+    "starting with a letter or digit."
+)
+# Names that look official. Compared without case, dots, hyphens and underscores.
+RESERVED_USERNAMES = frozenset(
+    """abuse admin administrator api dev developer help helpdesk hostmaster info mod moderator
+    noreply null official postmaster root security staff support sysadmin system team undefined
+    webmaster www""".split()
+)
+
+
+def normalise_username(username: str) -> str:
+    """NFKC (so full-width and other compatibility forms become plain letters), trimmed."""
+    return unicodedata.normalize("NFKC", username).strip()
+
+
+def check_username(username: str) -> str:
+    """The normalised username, or ValueError if a new account may not use it."""
+    name = normalise_username(username)
+    if not USERNAME.fullmatch(name):
+        raise ValueError(USERNAME_RULE)
+    if re.sub(r"[._-]", "", name).casefold() in RESERVED_USERNAMES:
+        raise ValueError("This username is reserved. Please choose another.")
+    return name
+
+
 class UserCreate(BaseModel):
     email: EmailStr = Field(max_length=255)
-    username: str = Field(min_length=1, max_length=255, pattern=r"\S")
-    password: str = Field(min_length=1, max_length=1024, repr=False)
+    username: str = Field(min_length=1, max_length=255, description=USERNAME_RULE)
+    password: str = Field(min_length=MIN_PASSWORD, max_length=1024, repr=False)
+    invite: str | None = Field(
+        default=None,
+        max_length=100,
+        repr=False,
+        description="The token from an invite link; required when REGISTRATION_MODE is invite, "
+        "ignored otherwise.",
+    )
+
+    @field_validator("username")
+    @classmethod
+    def safe_username(cls, value: str) -> str:
+        return check_username(value)
 
 
 class UserLogin(BaseModel):
@@ -30,6 +77,31 @@ class UserLogin(BaseModel):
         if self.email is None and self.username is None:
             raise ValueError("An email or username is required.")
         return self
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024, repr=False)
+    new_password: str = Field(min_length=MIN_PASSWORD, max_length=1024, repr=False)
+
+
+class PasswordReset(BaseModel):
+    token: str = Field(min_length=1, max_length=100, repr=False)
+    new_password: str = Field(min_length=MIN_PASSWORD, max_length=1024, repr=False)
+
+
+class ResetToken(BaseModel):
+    token: str = Field(min_length=1, max_length=100, repr=False)
+
+
+class PasswordResetCheck(BaseModel):
+    username: str
+
+
+class PasswordResetLink(BaseModel):
+    """A one-time link to set a new password. It holds the token and is shown only now."""
+
+    link: str = Field(description="Absolute when PUBLIC_BASE_URL is set, else a path on the site.")
+    expires_at: datetime
 
 
 class UserPublic(BaseModel):
@@ -84,7 +156,7 @@ class AdminUser(BaseModel):
     admin: bool
     reviewer: bool
     reviewer_from_env: bool = Field(
-        description="Named in SIGN_REVIEWERS, so a reviewer whatever the role says."
+        description="Named in SIGN_REVIEWERS (by id or email), so a reviewer whatever the role says."
     )
 
 

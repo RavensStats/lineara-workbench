@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ChangePasswordForm from '../components/ChangePasswordForm.vue'
 import { loadSession, logoutSession } from '../state/session'
 
 const router = useRouter()
@@ -117,6 +118,8 @@ onMounted(loadProfile)
             Log out
           </button>
         </div>
+
+        <ChangePasswordForm v-if="profile" />
       </div>
     </section>
   </main>

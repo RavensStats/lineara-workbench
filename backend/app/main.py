@@ -5,7 +5,7 @@ from threading import Thread
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as DatabaseError
-from backend.app import tablet_demo
+from backend.app import preflight, tablet_demo
 from backend.app.routes.reading_routes import router as reading_router
 from backend.app.routes.tablet_demo_routes import router as tablet_demo_router
 from backend.app.routes.user_routes import router as user_router
@@ -27,11 +27,14 @@ from backend.app.routes.queue_routes import router as queue_router
 from backend.app.routes.share_routes import router as share_router
 from backend.app.routes.comment_routes import router as comment_router
 from backend.app.routes.community_routes import router as community_router
+from backend.app.routes.invite_routes import router as invite_router
 
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # APP_ENV=production: refuse to start with an unsafe configuration (backend/app/preflight.py).
+    preflight.run(_app)
     # Loading the models takes ~20-60 s on CPU; do it in the background at startup
     # so the first upload doesn't wait. PRELOAD_MODELS=0 turns it off (tests do).
     if os.getenv("PRELOAD_MODELS", "1") != "0":
@@ -39,7 +42,9 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="ASE Backend", lifespan=lifespan)
+# In production the API docs are off: they list every route and model to anyone.
+_docs = {} if not preflight.production() else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="ASE Backend", lifespan=lifespan, **_docs)
 
 app.include_router(share_router)  # before user_router: /users/search is not /users/{user_id}
 app.include_router(user_router)
@@ -62,6 +67,7 @@ app.include_router(search_router)
 app.include_router(queue_router)
 app.include_router(comment_router)
 app.include_router(community_router)
+app.include_router(invite_router)
 
 @app.exception_handler(DatabaseError)
 async def database_unavailable(_request, _error):
@@ -72,7 +78,7 @@ async def database_unavailable(_request, _error):
 @app.middleware("http")
 async def private_responses(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/users", "/analysis", "/corrections", "/community")):
+    if request.url.path.startswith(("/users", "/analysis", "/corrections", "/community", "/invites")):
         response.headers["Cache-Control"] = "no-store"
     return response
 

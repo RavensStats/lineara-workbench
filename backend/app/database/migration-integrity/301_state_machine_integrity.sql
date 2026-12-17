@@ -87,7 +87,7 @@ WHERE c.status = 'approved' AND c.id <> latest.keep_id;
 -- 5. Notification kinds (backend/app/notifications.py KINDS; a test keeps the three in step).
 --    Fails, changing nothing, if a row has another kind: fix or delete that row first.
 ALTER TABLE notification
-    MODIFY COLUMN kind ENUM('share', 'comment', 'mention', 'vote', 'override', 'merge', 'voting_rights')
+    MODIFY COLUMN kind ENUM('share', 'comment', 'mention', 'vote', 'override', 'merge', 'voting_rights', 'invite_request')
         CHARACTER SET ascii COLLATE ascii_bin NOT NULL;
 
 -- Triggers (1 and 2). -------------------------------------------------------------------------
