@@ -4,19 +4,19 @@ version = "0.1.0"
 description = "ASE Group 3 backend"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115,<1.0",
+    "fastapi>=0.168.0,<1.0",
     "uvicorn[standard]>=0.30,<1.0",
-    "email-validator>=2.2,<3.0",
+    "email-validator>=2.4.0,<3.0",
     "mysql-connector-python>=9.0,<10.0",
-    "ultralytics>=8.4,<9.0",
-    "python-multipart>=0.0.32",
+    "ultralytics>=8.4.238,<9.0",
+    "python-multipart>=0.0.34",
     # The sign reader imports fraction-solver's `la` package, which needs SciPy.
     "scipy>=1.11,<2",
     # Ultralytics patches Image.open to load pi-heif on any decode error and tries to
     # pip-install it at request time when missing, turning a bad upload into a 500.
     "pi-heif>=1.4,<2",
     # backend/app/scripts.py reads the rune inventories (backend/app/inventories/*.yaml).
-    "pyyaml>=6.0,<7",
+    "pyyaml>=6.0.4,<7",
 ]
 
 [project.optional-dependencies]
@@ -29,9 +29,9 @@ gpu = ["torch", "torchvision"]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.27,<1.0",
+    "httpx>=0.29.0,<1.0",
     "hypothesis>=6.100,<7",
-    "pytest>=8.0,<10.0",
+    "pytest>=9.2.0,<10.0",
     "pytest-randomly>=3.15,<5",
 ]
 
