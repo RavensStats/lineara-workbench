@@ -268,7 +268,11 @@ def test_config_reports_the_registration_mode(monkeypatch, public, value, mode):
         monkeypatch.delenv("REGISTRATION_MODE", raising=False)
     else:
         monkeypatch.setenv("REGISTRATION_MODE", value)
-    assert public.get("/config").json() == {"registration_mode": mode}
+    assert public.get("/config").json() == {
+        "registration_mode": mode,
+        "script": "linear_a",
+        "reader": True,
+    }
 
 
 def test_open_mode_registers_without_an_invite_and_ignores_one(monkeypatch, public, store):

@@ -164,4 +164,20 @@ describe('Landing page', () => {
     expect(wrapper.get('a[href="/tablets"]').text()).toBe('Browse tablets')
     expect(wrapper.get('[data-testid="home-request-invite"]').attributes('href')).toBe('/signup')
   })
+
+  it('speaks of runes, and offers no Linear A corpus, on a runes site', async () => {
+    // Modules are reset after each test: set the config in the copies the page imports.
+    const { setSiteConfig } = await import('../composables/useSiteConfig')
+    const { pageTitle: freshTitle } = await import('../router')
+    setSiteConfig({ registration_mode: 'invite', script: 'younger_futhark' })
+    const { default: HomeView } = await import('../views/HomeView.vue')
+    const wrapper = mount(HomeView, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('Runes Workbench')
+    expect(wrapper.text()).toContain('Younger Futhark')
+    expect(wrapper.text()).not.toContain('Linear A')
+    expect(wrapper.text()).not.toContain('HT 13')
+    expect(wrapper.find('a[href="/tablets"]').exists()).toBe(false)
+    expect(freshTitle(router.resolve('/signs'))).toBe('Signs · Runes Workbench')
+  })
 })

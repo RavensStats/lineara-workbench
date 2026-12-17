@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from mysql.connector import Error as DatabaseError
 
-from backend.app import invites
+from backend.app import invites, scripts
 from backend.app.auth import require_ajax
 from backend.app.invites import InviteDataController, RequestsPaused
 from backend.app.model.analysis import ApiError
@@ -38,7 +38,12 @@ Invites = Annotated[InviteDataController, Depends(get_invite_data_controller)]
 @router.get("/config", response_model=SiteConfig)
 def config() -> SiteConfig:
     """Public settings the frontend needs before anyone logs in."""
-    return SiteConfig(registration_mode=invites.registration_mode())
+    script = scripts.active_script()
+    return SiteConfig(
+        registration_mode=invites.registration_mode(),
+        script=script,
+        reader=scripts.has_reader(script),
+    )
 
 
 @router.post(

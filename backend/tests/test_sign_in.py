@@ -480,6 +480,7 @@ def test_a_safe_production_configuration_starts(production):
         ({"REGISTRATION_MODE": "open"}, "REGISTRATION_MODE=open"),
         ({"SIGN_REVIEWERS": "12, dev"}, "SIGN_REVIEWERS lists names"),
         ({"MODEL_INTEGRITY": "off"}, "MODEL_INTEGRITY=off"),
+        ({"SCRIPT": "klingon"}, "SCRIPT: SCRIPT='klingon' is not one of"),
         ({"docs": True}, "API docs"),
         ({"dev": 1}, "development account"),
         ({"dev": RuntimeError("down")}, "could not be checked"),

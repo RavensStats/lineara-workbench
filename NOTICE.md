@@ -18,6 +18,14 @@ its own licence:
   characters and to render sign images for the comparer and sketch search, is Copyright 2022 The
   Noto Project Authors, licensed under the **SIL Open Font License 1.1**. Its licence text ships
   beside it in `frontend/src/assets/fonts/OFL.txt`.
+- **Runes research data.** The synthetic rune images made by `research/runes/synth_runes.py` are
+  rendered from **Noto Sans Runic**, Copyright The Noto Project Authors, licensed under the
+  **SIL Open Font License 1.1**. The font is not in this repository (see
+  `research/runes/DATA_SOURCES.md` for where it comes from). The rune photos are not in the
+  repository either: `research/runes/photos.csv` lists each Wikimedia Commons file with its
+  author, licence (CC0, CC BY or CC BY-SA) and licence link, which any reuse must credit. The rune
+  inventories (`backend/app/inventories/*.yaml`) take their code points and names from the
+  Unicode Standard's Runic block (Unicode License v3); their headers give the other sources.
 - **Unicode Character Database.** The mapping from sign ids to Unicode Linear A characters and
   their names comes from the Unicode Character Database
   (`fraction-solver/docs/sources.md`), © Unicode, Inc., used under the **Unicode License v3**,

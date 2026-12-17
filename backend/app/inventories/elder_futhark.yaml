@@ -1,0 +1,149 @@
+# Elder Futhark: the 24-rune row, c. AD 150-750.
+#
+# Sources:
+# - Code points, characters and Unicode names: The Unicode Standard, Runic block
+#   U+16A0-U+16FF (https://www.unicode.org/charts/PDF/U16A0.pdf). `unicode_name`
+#   is checked against Python's unicodedata by the tests.
+# - Rune order, conventional (reconstructed Proto-Germanic) names and
+#   transliterations: Michael P. Barnes, "Runes: A Handbook" (Boydell, 2012),
+#   ch. 2-4; Klaus Düwel, "Runenkunde" (Metzler, 4th ed. 2008), ch. 1.
+#   Names are scholarly reconstructions (no Elder Futhark rune-name list survives),
+#   so treat them as labels, not attested forms.
+# - Transliteration follows the conventional bold-roman scheme: ï for the
+#   eihwaz rune, z for algiz (often written R in Scandinavian editions), ŋ for ingwaz.
+#
+# `id` is the class key the crop datasets use as a folder name: lowercase ASCII,
+# unique across all inventories (prefix ef_).
+script: elder_futhark
+title: Elder Futhark (24 runes)
+status: established
+expected_count: 24
+signs:
+  - id: ef_fehu
+    name: fehu
+    translit: f
+    forms:
+      - {codepoint: U+16A0, char: ᚠ, unicode_name: RUNIC LETTER FEHU FEOH FE F, variants: [standard]}
+  - id: ef_uruz
+    name: ūruz
+    translit: u
+    forms:
+      - {codepoint: U+16A2, char: ᚢ, unicode_name: RUNIC LETTER URUZ UR U, variants: [standard]}
+  - id: ef_thurisaz
+    name: þurisaz
+    translit: þ
+    forms:
+      - {codepoint: U+16A6, char: ᚦ, unicode_name: RUNIC LETTER THURISAZ THURS THORN, variants: [standard]}
+  - id: ef_ansuz
+    name: ansuz
+    translit: a
+    forms:
+      - {codepoint: U+16A8, char: ᚨ, unicode_name: RUNIC LETTER ANSUZ A, variants: [standard]}
+  - id: ef_raido
+    name: raidō
+    translit: r
+    forms:
+      - {codepoint: U+16B1, char: ᚱ, unicode_name: RUNIC LETTER RAIDO RAD REID R, variants: [standard]}
+  - id: ef_kaunan
+    name: kaunan
+    translit: k
+    notes: Early inscriptions often show a small angle (<) rather than the font's form.
+    forms:
+      - {codepoint: U+16B2, char: ᚲ, unicode_name: RUNIC LETTER KAUNA, variants: [standard]}
+  - id: ef_gebo
+    name: gebō
+    translit: g
+    forms:
+      - {codepoint: U+16B7, char: ᚷ, unicode_name: RUNIC LETTER GEBO GYFU G, variants: [standard]}
+  - id: ef_wunjo
+    name: wunjō
+    translit: w
+    forms:
+      - {codepoint: U+16B9, char: ᚹ, unicode_name: RUNIC LETTER WUNJO WYNN W, variants: [standard]}
+  - id: ef_hagalaz
+    name: hagalaz
+    translit: h
+    notes: Single- and double-barred forms occur; the font has the single-barred one.
+    forms:
+      - {codepoint: U+16BA, char: ᚺ, unicode_name: RUNIC LETTER HAGLAZ H, variants: [standard]}
+  - id: ef_naudiz
+    name: naudiz
+    translit: n
+    forms:
+      - {codepoint: U+16BE, char: ᚾ, unicode_name: RUNIC LETTER NAUDIZ NYD NAUD N, variants: [standard]}
+  - id: ef_isaz
+    name: īsaz
+    translit: i
+    forms:
+      - {codepoint: U+16C1, char: ᛁ, unicode_name: RUNIC LETTER ISAZ IS ISS I, variants: [standard]}
+  - id: ef_jera
+    name: jēra
+    translit: j
+    forms:
+      - {codepoint: U+16C3, char: ᛃ, unicode_name: RUNIC LETTER JERAN J, variants: [standard]}
+  - id: ef_eihwaz
+    name: īwaz / eihwaz
+    translit: ï
+    forms:
+      - {codepoint: U+16C7, char: ᛇ, unicode_name: RUNIC LETTER IWAZ EOH, variants: [standard]}
+  - id: ef_pertho
+    name: perþ(r)ō
+    translit: p
+    notes: Rare in inscriptions; the name and value are the least certain of the row.
+    forms:
+      - {codepoint: U+16C8, char: ᛈ, unicode_name: RUNIC LETTER PERTHO PEORTH P, variants: [standard]}
+  - id: ef_algiz
+    name: algiz
+    translit: z
+    notes: Often transliterated R in Scandinavian editions.
+    forms:
+      - {codepoint: U+16C9, char: ᛉ, unicode_name: RUNIC LETTER ALGIZ EOLHX, variants: [standard]}
+  - id: ef_sowilo
+    name: sōwilō
+    translit: s
+    notes: Stroke count of the zig-zag varies (3-5 strokes) between inscriptions.
+    forms:
+      - {codepoint: U+16CA, char: ᛊ, unicode_name: RUNIC LETTER SOWILO S, variants: [standard]}
+  - id: ef_tiwaz
+    name: tīwaz
+    translit: t
+    forms:
+      - {codepoint: U+16CF, char: ᛏ, unicode_name: RUNIC LETTER TIWAZ TIR TYR T, variants: [standard]}
+  - id: ef_berkanan
+    name: berkanan
+    translit: b
+    forms:
+      - {codepoint: U+16D2, char: ᛒ, unicode_name: RUNIC LETTER BERKANAN BEORC BJARKAN B, variants: [standard]}
+  - id: ef_ehwaz
+    name: ehwaz
+    translit: e
+    forms:
+      - {codepoint: U+16D6, char: ᛖ, unicode_name: RUNIC LETTER EHWAZ EH E, variants: [standard]}
+  - id: ef_mannaz
+    name: mannaz
+    translit: m
+    forms:
+      - {codepoint: U+16D7, char: ᛗ, unicode_name: RUNIC LETTER MANNAZ MAN M, variants: [standard]}
+  - id: ef_laguz
+    name: laguz / laukaz
+    translit: l
+    forms:
+      - {codepoint: U+16DA, char: ᛚ, unicode_name: RUNIC LETTER LAUKAZ LAGU LOGR L, variants: [standard]}
+  - id: ef_ingwaz
+    name: ingwaz
+    translit: ŋ
+    notes: A small closed form (U+16DC) and a large crossed form (U+16DD) both occur.
+    forms:
+      - {codepoint: U+16DC, char: ᛜ, unicode_name: RUNIC LETTER INGWAZ, variants: [standard]}
+      - {codepoint: U+16DD, char: ᛝ, unicode_name: RUNIC LETTER ING, variants: [crossed]}
+  - id: ef_dagaz
+    name: dagaz
+    translit: d
+    notes: The row's last two runes appear in either order (d o or o d).
+    forms:
+      - {codepoint: U+16DE, char: ᛞ, unicode_name: RUNIC LETTER DAGAZ DAEG D, variants: [standard]}
+  - id: ef_othala
+    name: ōþalan
+    translit: o
+    forms:
+      - {codepoint: U+16DF, char: ᛟ, unicode_name: RUNIC LETTER OTHALAN ETHEL O, variants: [standard]}

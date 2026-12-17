@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, st
 from fastapi.responses import FileResponse, JSONResponse
 from mysql.connector import Error as DatabaseError
 
-from backend.app import corpus, glyph_index, tablet_demo
+from backend.app import corpus, glyph_index, scripts, tablet_demo
 from backend.app.routes.community_routes import tablet_response
 from backend.app.auth import AuthenticatedWrite, CurrentUser
 from backend.app.box_edits import GEOMETRY, EditError, marks_of, same, state
@@ -61,6 +61,16 @@ Controller = Annotated[BoxSetDataController, Depends(get_box_set_data_controller
 
 
 def _catalogue() -> dict:
+    script = scripts.active_script()
+    if script != scripts.LINEAR_A:  # runes: read by name and transliteration, drawn by their glyph
+        return {
+            rune["id"]: {
+                "name": rune["name"],
+                "reading": rune["translit"],
+                "glyph": rune["chars"][0],
+            }
+            for rune in scripts.rune_inventory(script)
+        }
     classifier = tablet_demo.active_classifier()
     return tablet_demo.sign_catalogue(classifier) if classifier else {}
 

@@ -313,10 +313,7 @@ class FakeController:
         analysis = self.analyses.get(analysis_id)
         if analysis is None or analysis["owner"] != owner_id:
             return None
-        if not analysis["trained"]:
-            raise NotEditable(
-                "Boxes from the generic model are objects, not Linear A signs, so they cannot be corrected."
-            )
+        trained = analysis["trained"]
         set_id = len(self.sets) + 1
         self.sets[set_id] = {
             "id": set_id,
@@ -324,7 +321,7 @@ class FakeController:
             "owner": "owner",
             "analysis_id": analysis_id,
             "tablet_slug": None,
-            "start": "model",
+            "start": "model" if trained else "scholar",
             "version": 0,
             "everyone": "none",
             "width": 1000,
@@ -333,7 +330,7 @@ class FakeController:
             "updated_at": STAMP,
             "filename": "tablet.png",
         }
-        for sign in MODEL_SIGNS:
+        for sign in MODEL_SIGNS if trained else []:
             box_id = len(self.boxes) + 1
             self.boxes[box_id] = {
                 "id": box_id,
@@ -680,10 +677,20 @@ def test_other_users_cannot_see_or_touch_a_copy(monkeypatch, fake, copy):
     assert not fake.boxes[1]["deleted"] and 1 in fake.sets
 
 
-def test_generic_model_analyses_cannot_be_corrected(owner, fake):
+def test_without_a_trained_reader_a_copy_starts_with_no_boxes(owner, fake):
+    # The generic model's boxes are objects, not signs, and a rune site has no reader at all:
+    # the scholar starts from an empty copy of the image and draws the boxes.
     fake.analyses[12]["trained"] = False
     response = owner.post("/box-sets", json={"analysis_id": 12})
-    assert response.status_code == 422 and "generic model" in response.json()["detail"]
+    assert response.status_code == 201
+    body = response.json()
+    assert body["boxes"] == [] and body["start"] == "scholar"
+    drawn = save(
+        owner,
+        {"id": body["id"], "version": body["version"]},
+        {"op": "add", "box": {"x": 0.1, "y": 0.1, "w": 0.2, "h": 0.2}},
+    )
+    assert drawn.status_code == 200 and len(drawn.json()["boxes"]) == 1
 
 
 def test_writes_need_a_login_and_the_csrf_token(fake, monkeypatch, copy):
@@ -713,12 +720,27 @@ def sql_controller(monkeypatch, rows=()):
     return BoxSetDataController(), connection, cursor
 
 
-def test_controller_refuses_generic_and_imageless_analyses(monkeypatch):
-    controller, _, _ = sql_controller(
-        monkeypatch, [[], [{"result_json": json.dumps({"trained": False}), "image_key": "k"}]]
+def test_controller_starts_an_unread_analysis_with_no_boxes(monkeypatch):
+    result = {"trained": False, "width": 640, "height": 480, "signs": MODEL_SIGNS}
+    controller, _, cursor = sql_controller(
+        monkeypatch, [[], [{"result_json": json.dumps(result), "image_key": "k"}]]
     )
-    with pytest.raises(NotEditable, match="generic model"):
-        controller.create_from_analysis(7, 12)
+    cursor.lastrowid = 6
+    assert controller.create_from_analysis(7, 12) == (6, True)
+    sql, params = cursor.execute.call_args.args
+    assert sql.startswith("INSERT INTO box_set") and params[:7] == (
+        7,
+        12,
+        None,
+        None,
+        "scholar",
+        640,
+        480,
+    )
+    cursor.executemany.assert_not_called()  # the generic model's objects are not kept
+
+
+def test_controller_refuses_imageless_analyses(monkeypatch):
     controller, _, _ = sql_controller(
         monkeypatch, [[], [{"result_json": json.dumps({"trained": True}), "image_key": None}]]
     )

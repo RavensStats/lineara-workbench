@@ -122,6 +122,70 @@ describe('Sign picker', () => {
   })
 })
 
+const RUNES = [
+  {
+    sign: 'yf_fe',
+    name: 'fé',
+    glyph: 'ᚠ',
+    reading: 'f',
+    preview_url: null,
+    script: 'younger_futhark',
+    forms: ['ᚠ'],
+  },
+  {
+    sign: 'yf_ur',
+    name: 'úr',
+    glyph: 'ᚢ',
+    reading: 'u',
+    preview_url: null,
+    script: 'younger_futhark',
+    forms: ['ᚢ'],
+  },
+  {
+    sign: 'yf_oss',
+    name: 'óss',
+    glyph: 'ᚬ',
+    reading: 'o',
+    preview_url: null,
+    script: 'younger_futhark',
+    forms: ['ᚬ', 'ᚭ'],
+  },
+]
+
+describe('Sign picker with a rune script', () => {
+  function serveRunes() {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => RUNES })),
+    )
+  }
+
+  it('finds runes by name without accents, transliteration or any form', () => {
+    expect(searchSigns(RUNES, 'fe').map((sign) => sign.sign)).toEqual(['yf_fe'])
+    expect(searchSigns(RUNES, 'u').map((sign) => sign.sign)).toEqual(['yf_ur'])
+    expect(searchSigns(RUNES, 'ᚭ').map((sign) => sign.sign)).toEqual(['yf_oss'])
+  })
+
+  it('shows the glyph, name and transliteration and picks the rune ID', async () => {
+    serveRunes()
+    wrapper = mount(SignPicker, {
+      props: { candidates: [{ sign: 'AB81', label: 'AB81 (ku)', probability: 78 }] },
+    })
+    await flushPromises()
+    // Linear A guesses and the Linear A drawing search do not apply to runes.
+    expect(wrapper.find('[data-testid="candidate"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="sketch-open"]').exists()).toBe(false)
+    const input = wrapper.get('#sign-search')
+    expect(input.attributes('placeholder')).toBe('fé, f, ᚠ…')
+    await input.setValue('oss')
+    const option = wrapper.get('[role="option"]')
+    expect(option.get('[data-testid="sign-preview"]').text()).toBe('ᚬ')
+    expect(option.get('[data-testid="rune-match"]').text()).toMatch(/óss\s*o\s*ᚬ ᚭ · yf_oss/)
+    await option.get('button').trigger('click')
+    expect(wrapper.emitted('pick')).toEqual([['yf_oss']])
+  })
+})
+
 describe('Sign preview', () => {
   it('falls back to the character when the picture fails to load', async () => {
     wrapper = mount(SignPreview, {

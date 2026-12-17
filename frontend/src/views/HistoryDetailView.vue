@@ -8,6 +8,9 @@ import { sessionFetch, sessionUser } from '../state/session'
 import AnalysisComment from "@/components/AnalysisComment.vue";
 import ShareAnalysis from '../components/ShareAnalysis.vue'
 import SymbolDiscussionDialog from '../components/SymbolDiscussionDialog.vue'
+import { useScriptTerms } from '../state/scriptTerms'
+
+const TERMS = useScriptTerms()
 
 const route = useRoute()
 const router = useRouter()
@@ -80,10 +83,11 @@ watch(() => route.params.id, load, { immediate: true })
             <img :src="detail.image_url" :alt="detail.filename" class="w-full rounded-lg bg-white" @error="imageMissing = true" />
           </TabletOverlay>
           <p v-else-if="detail.image_url" role="alert" class="mt-4 text-sm text-ink/80">The image could not be loaded. These are the results saved at the time of analysis.</p>
-          <p v-else class="mt-4 text-sm text-ink/80">This older analysis has no saved image. Upload and analyze the tablet again to share it.</p>
-          <div v-if="detail.image_url && detail.result.trained" class="mt-6">
+          <p v-else class="mt-4 text-sm text-ink/80">This older analysis has no saved image. Upload and analyze the {{ TERMS.object }} again to share it.</p>
+          <!-- Without a trained reader (a rune site, or only the generic model) the copy starts empty. -->
+          <div v-if="detail.image_url" class="mt-6">
             <button type="button" class="cursor-pointer rounded bg-bar px-5 py-2 font-semibold hover:brightness-95 disabled:opacity-60" :disabled="opening" data-testid="correct-boxes" @click="correct">
-              {{ opening ? 'Opening…' : 'Correct the boxes' }}
+              {{ opening ? 'Opening…' : detail.result.trained ? 'Correct the boxes' : 'Draw the boxes' }}
             </button>
             <p v-if="openError" role="alert" class="mt-2 text-confidence-low">{{ openError }}</p>
           </div>
