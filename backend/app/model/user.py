@@ -15,6 +15,7 @@ class User(BaseModel):
     password: str = Field(repr=False)
     is_admin: bool = False
     is_reviewer: bool = False
+    active: bool = True  # False when the account is deleted or suspended: it cannot log in
 
 
 MIN_PASSWORD = 10  # new accounts; logging in accepts any length, for accounts made before
@@ -158,11 +159,35 @@ class AdminUser(BaseModel):
     reviewer_from_env: bool = Field(
         description="Named in SIGN_REVIEWERS (by id or email), so a reviewer whatever the role says."
     )
+    state: Literal["active", "suspended", "deleted"] = Field(
+        default="active",
+        description="Deleted accounts (pseudonymised, final) and suspended ones cannot log in, and "
+        "their roles, voting rights and password cannot be changed.",
+    )
+    suspended_at: datetime | None = None
+    suspended_reason: str | None = None
 
 
 class AdminUserPage(BaseModel):
     items: list[AdminUser]
     total: int
+
+
+class AccountSuspension(BaseModel):
+    """Suspending an account or lifting its suspension: the reason is kept in the moderation log."""
+
+    reason: str = Field(max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def long_enough(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if len(value) < MIN_SUSPENSION_REASON:
+            raise ValueError(f"Give a reason of at least {MIN_SUSPENSION_REASON} characters.")
+        return value
+
+
+MIN_SUSPENSION_REASON = 15
 
 
 class RoleUpdate(BaseModel):

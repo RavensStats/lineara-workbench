@@ -88,6 +88,8 @@ BODIES = {
     "DELETE /users/me": {"password": "a password"},
     "PATCH /admin/users/{user_id}": {"reviewer": True},
     "PUT /admin/users/{user_id}/voting": {"can_vote": False, "reason": REASON},
+    "POST /admin/users/{user_id}/suspend": {"reason": REASON},
+    "POST /admin/users/{user_id}/unsuspend": {"reason": REASON},
     "POST /analysis/{analysis_id}/corrections": {"sign_id": 1, "uncertain": True},
     "POST /box-sets": {"tablet": "HT-1", "start": "scholar"},
     "PATCH /box-sets/{set_id}": {

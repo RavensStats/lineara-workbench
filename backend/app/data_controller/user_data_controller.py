@@ -7,7 +7,8 @@ from datetime import datetime, timedelta
 from mysql.connector.errors import IntegrityError
 from mysql.connector.errorcode import ER_DUP_ENTRY
 
-from backend.app.data_controller.data_controller import DataController
+from backend.app import moderation
+from backend.app.data_controller.data_controller import Conflict, DataController
 from backend.app.invites import use_invite
 from backend.app.model.user import Account, User, UserPublic
 
@@ -30,6 +31,10 @@ DEV_SEED_HASH = (
     "200b07591435d567598aecf533471cd64e06fefa58c8c1332b56822a8c740c6c"
 )
 RESET_HOURS = 24  # an admin's password reset link works once within this time
+# The admin page's row of an account (admin_routes.admin_user).
+ADMIN_COLUMNS = (
+    "id, username, email, is_admin, is_reviewer, deleted_at, suspended_at, suspended_reason"
+)
 
 class DuplicateUserError(Exception):
     """Raised when an email or username is already registered."""
@@ -58,6 +63,50 @@ def _normalize_username(username: str) -> str:
 
 class LastAdmin(Exception):
     """Removing this admin role would leave the site without an admin."""
+
+
+# Account states (docs/state-machines.md, "Accounts"): active, suspended (an admin can lift it)
+# and deleted (final). Only an active account can log in, hold a session, use or be given a
+# password reset link, or have its roles or voting rights changed.
+ACTIVE = "deleted_at IS NULL AND suspended_at IS NULL"
+
+
+def account_state(row: dict) -> str:
+    """'deleted', 'suspended' or 'active', from a row with deleted_at and suspended_at."""
+    if row.get("deleted_at") is not None:
+        return "deleted"
+    return "suspended" if row.get("suspended_at") is not None else "active"
+
+
+class AccountInactive(Conflict):
+    """The account is deleted or suspended, so this change is refused (routes answer 409)."""
+
+    def __init__(self, state: str):
+        self.state = state
+        super().__init__(state)
+
+
+class SuspensionConflict(Conflict):
+    """The account is already in the state asked for, or the admin making the change is no
+    longer an active admin (two admins suspending each other at once: one gets this)."""
+
+    def __init__(self, message: str):
+        self.message = message
+        super().__init__(message)
+
+
+def lock_account_state(cursor, user_id: int) -> str | None:
+    """Lock the account's row for this transaction; its state, or None if there is none. Lock
+    it before any password_reset row, so these transactions take their locks in one order."""
+    cursor.execute(
+        "SELECT deleted_at, suspended_at FROM `user` WHERE id = %s FOR UPDATE", (user_id,)
+    )
+    row = cursor.fetchone()
+    if row is None:
+        return None
+    if not isinstance(row, dict):
+        row = {"deleted_at": row[0], "suspended_at": row[1]}
+    return account_state(row)
 
 
 def like_escape(text: str) -> str:
@@ -129,7 +178,8 @@ class UserDataController(DataController):
             try:
                 cursor.execute(
                     """
-                    SELECT id, email, username, password, is_admin, is_reviewer
+                    SELECT id, email, username, password, is_admin, is_reviewer,
+                        (deleted_at IS NULL AND suspended_at IS NULL) AS active
                     FROM `user`
                     WHERE email = %s
                     LIMIT 1
@@ -150,6 +200,7 @@ class UserDataController(DataController):
             password=row["password"],
             is_admin=bool(row.get("is_admin")),
             is_reviewer=bool(row.get("is_reviewer")),
+            active=bool(row.get("active", True)),
         )
 
     def get_by_username(self, username: str) -> User | None:
@@ -164,7 +215,8 @@ class UserDataController(DataController):
             try:
                 cursor.execute(
                     """
-                    SELECT id, email, username, password, is_admin, is_reviewer
+                    SELECT id, email, username, password, is_admin, is_reviewer,
+                        (deleted_at IS NULL AND suspended_at IS NULL) AS active
                     FROM `user`
                     WHERE username = %s
                     LIMIT 1
@@ -184,6 +236,7 @@ class UserDataController(DataController):
             password=row["password"],
             is_admin=bool(row.get("is_admin")),
             is_reviewer=bool(row.get("is_reviewer")),
+            active=bool(row.get("active", True)),
         )
 
     def get_email_by_id(self, user_id: int) -> str | None:
@@ -306,8 +359,10 @@ class UserDataController(DataController):
             user = self.get_by_email(email)
         elif username is not None:
             user = self.get_by_username(username)
-        if user is None:
-            verify_password(password, _DUMMY_HASH)  # the same cost as a wrong password
+        if user is None or not user.active:
+            # The same cost and answer as a wrong password: a deleted or suspended account's
+            # password is not checked (a deleted one's is "!", which would fail at once).
+            verify_password(password, _DUMMY_HASH)
             return None
         if not verify_password(password, user.password):
             return None
@@ -363,14 +418,17 @@ class UserDataController(DataController):
     def create_password_reset(self, user_id: int, admin_id: int | None, digest: str,
                               now: datetime) -> datetime | None:
         """Store a reset link for this account, replacing any unused one; its expiry, or None
-        if there is no such account."""
+        if there is no such account. Raises AccountInactive for a deleted or suspended one: a
+        reset link must not bring it back."""
         expires = now + timedelta(hours=RESET_HOURS)
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
-                cursor.execute("SELECT id FROM `user` WHERE id = %s", (user_id,))
-                if cursor.fetchone() is None:
+                state = lock_account_state(cursor, user_id)
+                if state is None:
                     return None
+                if state != "active":
+                    raise AccountInactive(state)
                 cursor.execute(
                     "DELETE FROM password_reset WHERE user_id = %s AND used_at IS NULL", (user_id,)
                 )
@@ -390,7 +448,8 @@ class UserDataController(DataController):
             try:
                 cursor.execute(
                     "SELECT u.username FROM password_reset r JOIN `user` u ON u.id = r.user_id "
-                    "WHERE r.token_hash = %s AND r.used_at IS NULL AND r.expires_at > %s",
+                    "WHERE r.token_hash = %s AND r.used_at IS NULL AND r.expires_at > %s "
+                    "AND u.deleted_at IS NULL AND u.suspended_at IS NULL",
                     (digest, now),
                 )
                 row = cursor.fetchone()
@@ -400,15 +459,29 @@ class UserDataController(DataController):
 
     def reset_password(self, digest: str, password: str, now: datetime) -> bool:
         """Use a reset link: set the new password and end every session, in one transaction.
-        False when the link is unknown, used or expired (nothing changes)."""
+        False when the link is unknown, used or expired, or its account is deleted or suspended
+        (nothing changes).
+
+        The account's row is locked first, then the link's (the order suspending uses too), so a
+        suspension and a reset at the same moment run one after the other: the reset either
+        finishes before the suspension, which then ends its sessions, or sees the suspension
+        and changes nothing."""
         password_hash = hash_password(password)
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT id, user_id FROM password_reset WHERE token_hash = %s "
-                    "AND used_at IS NULL AND expires_at > %s FOR UPDATE",
+                    "SELECT user_id FROM password_reset WHERE token_hash = %s "
+                    "AND used_at IS NULL AND expires_at > %s",
                     (digest, now),
+                )
+                found = cursor.fetchone()
+                if found is None or lock_account_state(cursor, found["user_id"]) != "active":
+                    return False
+                cursor.execute(
+                    "SELECT id, user_id FROM password_reset WHERE token_hash = %s AND user_id = %s "
+                    "AND used_at IS NULL AND expires_at > %s FOR UPDATE",
+                    (digest, found["user_id"], now),
                 )
                 row = cursor.fetchone()
                 if row is None:
@@ -447,7 +520,8 @@ class UserDataController(DataController):
                 cursor.execute(
                     "SELECT u.id, u.email, u.username, u.is_admin, u.is_reviewer FROM user_session s "
                     "JOIN `user` u ON u.id = s.user_id "
-                    "WHERE s.token_hash = %s AND s.expires_at > UTC_TIMESTAMP(6)",
+                    "WHERE s.token_hash = %s AND s.expires_at > UTC_TIMESTAMP(6) "
+                    "AND u.deleted_at IS NULL AND u.suspended_at IS NULL",
                     (token_hash,),
                 )
                 row = cursor.fetchone()
@@ -473,7 +547,7 @@ class UserDataController(DataController):
                                (pattern, pattern))
                 total = cursor.fetchone()["total"]
                 cursor.execute(
-                    "SELECT id, username, email, is_admin, is_reviewer FROM `user` "
+                    f"SELECT {ADMIN_COLUMNS} FROM `user` "
                     "WHERE username LIKE %s OR email LIKE %s ORDER BY username, id LIMIT %s OFFSET %s",
                     (pattern, pattern, limit, offset),
                 )
@@ -483,21 +557,97 @@ class UserDataController(DataController):
         return rows, total
 
     def set_roles(self, user_id: int, admin: bool | None, reviewer: bool | None) -> dict | None:
-        """Change the given roles; None when the user does not exist."""
+        """Change the given roles; None when the user does not exist. Raises AccountInactive
+        for a deleted or suspended account."""
         changes = [(column, value) for column, value in (("is_admin", admin), ("is_reviewer", reviewer)) if value is not None]
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
                 if admin is False:
-                    # Lock the other admins' rows, so two admins cannot demote each other at once.
-                    cursor.execute("SELECT id FROM `user` WHERE is_admin = TRUE AND id <> %s FOR UPDATE", (user_id,))
-                    if not cursor.fetchall():
-                        raise LastAdmin()
+                    # Lock this account's and the admins' rows in one statement (in id order), so
+                    # two admins cannot demote each other at once. A suspended admin cannot log
+                    # in, so does not count as the remaining admin.
+                    cursor.execute(
+                        "SELECT id, is_admin, deleted_at, suspended_at FROM `user` "
+                        "WHERE id = %s OR is_admin = TRUE ORDER BY id FOR UPDATE",
+                        (user_id,),
+                    )
+                    rows = cursor.fetchall()
+                    target = next((row for row in rows if row["id"] == user_id), None)
+                    state = None if target is None else account_state(target)
+                    others = [
+                        row for row in rows
+                        if row["id"] != user_id and row["is_admin"] and account_state(row) == "active"
+                    ]
+                else:
+                    state, others = lock_account_state(cursor, user_id), None
+                if state is None:
+                    return None
+                if state != "active":
+                    raise AccountInactive(state)
+                if others == []:
+                    raise LastAdmin()
                 cursor.execute(
                     "UPDATE `user` SET " + ", ".join(f"{column} = %s" for column, _ in changes) + " WHERE id = %s",
                     (*[value for _, value in changes], user_id),
                 )
-                cursor.execute("SELECT id, username, email, is_admin, is_reviewer FROM `user` WHERE id = %s", (user_id,))
+                cursor.execute(f"SELECT {ADMIN_COLUMNS} FROM `user` WHERE id = %s", (user_id,))
+                row = cursor.fetchone()
+            finally:
+                cursor.close()
+        return row
+
+    def set_suspended(self, user_id: int, admin_id: int, suspend: bool, reason: str,
+                      now: datetime) -> dict | None:
+        """Suspend an account, or lift its suspension, with a reason; the admin row, or None when
+        there is no such account. In one transaction: the change, a moderation_action row and,
+        when suspending, the end of the account's sessions and unused reset links.
+
+        Raises AccountInactive for a deleted account (deletion is final) and SuspensionConflict
+        when it is already so, or when `admin_id` is no longer an active admin. Both rows are
+        locked in id order first, so two admins suspending each other at once cannot both
+        succeed and leave the site with no admin who can log in."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    "SELECT id, is_admin, deleted_at, suspended_at FROM `user` WHERE id IN (%s, %s) "
+                    "ORDER BY id FOR UPDATE",
+                    (user_id, admin_id),
+                )
+                rows = {row["id"]: row for row in cursor.fetchall()}
+                target, actor = rows.get(user_id), rows.get(admin_id)
+                if target is None:
+                    return None
+                if actor is None or not actor["is_admin"] or account_state(actor) != "active":
+                    raise SuspensionConflict("Only an active admin can do this.")
+                state = account_state(target)
+                if state == "deleted":
+                    raise AccountInactive(state)
+                if suspend and state == "suspended":
+                    raise SuspensionConflict("This account is already suspended.")
+                if not suspend and state == "active":
+                    raise SuspensionConflict("This account is not suspended.")
+                if suspend:
+                    cursor.execute(
+                        "UPDATE `user` SET suspended_at = %s, suspended_by = %s, suspended_reason = %s "
+                        "WHERE id = %s",
+                        (now, admin_id, reason, user_id),
+                    )
+                    cursor.execute("DELETE FROM user_session WHERE user_id = %s", (user_id,))
+                    cursor.execute(
+                        "DELETE FROM password_reset WHERE user_id = %s AND used_at IS NULL", (user_id,)
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE `user` SET suspended_at = NULL, suspended_by = NULL, "
+                        "suspended_reason = NULL WHERE id = %s",
+                        (user_id,),
+                    )
+                moderation.record_account(
+                    cursor, actor_id=admin_id, suspend=suspend, user_id=user_id, reason=reason, stamp=now
+                )
+                cursor.execute(f"SELECT {ADMIN_COLUMNS} FROM `user` WHERE id = %s", (user_id,))
                 row = cursor.fetchone()
             finally:
                 cursor.close()
@@ -508,8 +658,10 @@ class UserDataController(DataController):
         with self.connection() as connection:
             cursor = connection.cursor(dictionary=True)
             try:
-                cursor.execute("SELECT id, username FROM `user` WHERE username LIKE %s AND id <> %s "
-                               "ORDER BY username LIMIT %s", (like_escape(prefix) + "%", exclude_id, limit))
+                # Deleted and suspended accounts cannot use a share, so they are not offered.
+                cursor.execute(f"SELECT id, username FROM `user` WHERE username LIKE %s AND id <> %s "
+                               f"AND {ACTIVE} ORDER BY username LIMIT %s",
+                               (like_escape(prefix) + "%", exclude_id, limit))
                 return cursor.fetchall()
             finally:
                 cursor.close()

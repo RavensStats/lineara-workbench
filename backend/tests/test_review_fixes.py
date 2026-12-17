@@ -148,7 +148,10 @@ def test_the_last_admin_cannot_be_removed_by_another_admin(monkeypatch):
 def test_set_roles_refuses_to_remove_the_last_admin(monkeypatch):
     connection = MagicMock()
     cursor = connection.cursor.return_value
-    cursor.fetchall.return_value = []  # no other admin
+    # Only the account itself: no other admin.
+    cursor.fetchall.return_value = [
+        {"id": 9, "is_admin": 1, "deleted_at": None, "suspended_at": None}
+    ]
     monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)
     with pytest.raises(LastAdmin):
         UserDataController().set_roles(9, False, None)

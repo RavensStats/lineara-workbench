@@ -125,6 +125,71 @@ describe('Admin page', () => {
     expect(box(1, 'admin').element.checked).toBe(false)
   })
 
+  it('suspends an account with a reason and marks the row', async () => {
+    const fetch = stubServer({
+      [`GET ${LIST}`]: () => json({ items: USERS, total: 3 }),
+      'POST /api/admin/users/2/suspend': () =>
+        json({ ...USERS[1], state: 'suspended', suspended_reason: 'Spam in every discussion.' }),
+    })
+    await render()
+    expect(rows()[0].find('[data-testid="state-open"]').exists()).toBe(false) // not your own
+    await rows()[1].get('[data-testid="state-open"]').trigger('click')
+    const submit = wrapper.get('[data-testid="state-change"]')
+    expect(submit.text()).toBe('Suspend account')
+    await wrapper.get('[data-testid="state-reason"]').setValue('spam')
+    expect(submit.element.disabled).toBe(true) // too short
+    await wrapper.get('[data-testid="state-reason"]').setValue('Spam in every discussion.')
+    await submit.trigger('click')
+    await flushPromises()
+    const [, options] = fetch.mock.calls.find(([url]) => url === '/api/admin/users/2/suspend')
+    expect(JSON.parse(options.body)).toEqual({ reason: 'Spam in every discussion.' })
+    expect(options.headers['X-CSRF-Token']).toBe('csrf')
+    expect(wrapper.find('[data-testid="account-state-form"]').exists()).toBe(false)
+    expect(rows()[1].get('[data-testid="account-state"]').text()).toBe('suspended')
+    expect(rows()[1].text()).toContain('Spam in every discussion.')
+    expect(rows()[1].find('[data-testid="reset-make"]').exists()).toBe(false)
+    expect(rows()[1].find('[data-testid="voting-open"]').exists()).toBe(false)
+    expect(box(1, 'reviewer').element.disabled).toBe(true)
+    expect(rows()[1].get('[data-testid="state-open"]').text()).toBe('Lift suspension')
+    expect(wrapper.get('[role="status"]').text()).toContain('anouk is suspended')
+  })
+
+  it('lifts a suspension, and offers nothing for a deleted account', async () => {
+    const suspended = { ...USERS[1], state: 'suspended', suspended_reason: 'Spam, again.' }
+    const deleted = user(4, 'former-member-4', { state: 'deleted' })
+    stubServer({
+      [`GET ${LIST}`]: () => json({ items: [USERS[0], suspended, deleted], total: 3 }),
+      'POST /api/admin/users/2/unsuspend': () => json({ ...USERS[1], state: 'active' }),
+    })
+    await render()
+    expect(rows()[2].text()).toContain('Deleted (final)')
+    expect(rows()[2].find('[data-testid="state-open"]').exists()).toBe(false)
+    expect(rows()[2].find('[data-testid="reset-make"]').exists()).toBe(false)
+    expect(box(2, 'admin').element.disabled).toBe(true)
+    await rows()[1].get('[data-testid="state-open"]').trigger('click')
+    await wrapper.get('[data-testid="state-reason"]').setValue('Appeal heard and accepted.')
+    await wrapper.get('[data-testid="state-change"]').trigger('click')
+    await flushPromises()
+    expect(rows()[1].find('[data-testid="account-state"]').exists()).toBe(false)
+    expect(rows()[1].find('[data-testid="reset-make"]').exists()).toBe(true)
+    expect(wrapper.get('[role="status"]').text()).toBe('anouk can log in again.')
+  })
+
+  it('shows why a suspension was refused', async () => {
+    stubServer({
+      [`GET ${LIST}`]: () => json({ items: USERS, total: 3 }),
+      'POST /api/admin/users/2/suspend': () =>
+        json({ detail: 'This account is already suspended.' }, 409),
+    })
+    await render()
+    await rows()[1].get('[data-testid="state-open"]').trigger('click')
+    await wrapper.get('[data-testid="state-reason"]').setValue('Spam in every discussion.')
+    await wrapper.get('[data-testid="state-change"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toBe('This account is already suspended.')
+    expect(wrapper.find('[data-testid="account-state-form"]').exists()).toBe(true)
+  })
+
   it('searches and pages through the results', async () => {
     const many = Array.from({ length: 50 }, (_, i) => user(i + 10, `user${i}`))
     const fetch = stubServer({
