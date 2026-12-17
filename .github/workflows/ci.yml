@@ -343,6 +343,11 @@ jobs:
       # scripts/release_manifest.json. --minimal: the detector and classifier only (the same
       # files as the original signs-v1 release), which is what the journeys expect.
       - name: Download the trained sign reader
+        # The job's own read-only token, so the download isn't limited to GitHub's 60
+        # anonymous API calls an hour (a shared runner IP can use them up). The files are
+        # still checked against the pinned SHA-256s whatever the token.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: uv run --project backend --no-sync python scripts/fetch_models.py --minimal
 
       - name: Wait for MySQL
