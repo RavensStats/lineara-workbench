@@ -264,6 +264,11 @@ class FakeController:
         authors |= {r["author_id"] for r in self.log.values() if r["set"] == set_id}
         return sorted(self.usernames[a] for a in authors if a in self.usernames)
 
+    def contributor_ids(self, set_id):
+        authors = {b.get("source_author_id") for b in self.boxes.values() if b["set"] == set_id}
+        authors |= {r["author_id"] for r in self.log.values() if r["set"] == set_id}
+        return sorted(a for a in authors if a is not None)
+
     def versions_for_tablet(self, user_id, slug):
         rows = []
         for key, value in self.sets.items():

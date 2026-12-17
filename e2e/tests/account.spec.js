@@ -37,3 +37,20 @@ test('refuses a wrong password and stays logged out', async ({ page, account }) 
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(0)
 })
+
+test('deletes the account from the profile; it cannot log in again', async ({ page, account }) => {
+  await register(page, account)
+  await page.goto('/login')
+  await logIn(page, account)
+  await expect(page).toHaveURL(/\/profile$/)
+
+  await page.getByRole('button', { name: 'Delete my account…' }).click()
+  await page.getByLabel('Your password').fill(account.password)
+  await page.getByLabel('I understand').check()
+  await page.getByRole('button', { name: 'Delete my account', exact: true }).click()
+  await expect(page).toHaveURL(/\/\?account=deleted$/)
+
+  await page.goto('/login')
+  await logIn(page, account)
+  await expect(page.getByRole('alert')).toHaveText('Incorrect username or password.')
+})

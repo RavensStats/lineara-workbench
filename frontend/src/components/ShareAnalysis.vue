@@ -20,6 +20,8 @@ function cancelEditing() {
   emit('cancel')
 }
 const title = ref('')
+// The uploader's explicit choice: off means only logged-in members see the image.
+const imagePublic = ref(false)
 const sharedId = ref(null)
 const pending = ref(false)
 const error = ref('')
@@ -38,6 +40,7 @@ watch(
     pending.value = false
     error.value = ''
     title.value = defaultTitle()
+    imagePublic.value = false
     sharedId.value = props.discussionId
   },
   { immediate: true },
@@ -58,6 +61,7 @@ async function share() {
       body: JSON.stringify({
         analysis_id: props.analysisId,
         title: title.value.trim(),
+        image_public: imagePublic.value,
         ...(props.symbol ? { sign_id: props.symbol.id } : {}),
       }),
     })
@@ -95,11 +99,12 @@ async function share() {
       </button>
       <form v-else class="space-y-3" @submit.prevent="share">
         <p v-if="symbol" class="text-sm text-ink/80">
-          This symbol’s image and model reading, your username and the tablet name will be public.
-          Private history comments will stay private.
+          This symbol’s image and model reading, your username and the tablet name will be shown in
+          the community. Private history comments will stay private.
         </p>
         <p v-else class="text-sm text-ink/80">
-          Your tablet image and analysis will be public. Private history comments will stay private.
+          Your tablet image and analysis will be shown in the community. Private history comments
+          will stay private. Photo metadata (such as location) was removed when you uploaded it.
         </p>
         <label class="block font-semibold">
           Discussion title
@@ -111,6 +116,13 @@ async function share() {
             :disabled="pending"
             class="mt-2 block w-full rounded border border-ink/30 bg-white px-3 py-2 font-normal"
           />
+        </label>
+        <label class="flex items-start gap-2 text-sm">
+          <input v-model="imagePublic" type="checkbox" :disabled="pending" class="mt-1" />
+          <span
+            >Also show the {{ symbol ? 'symbol image' : 'tablet image' }} to visitors who are not
+            logged in. Leave this off to show it to logged-in members only.</span
+          >
         </label>
         <div class="flex gap-4">
           <button

@@ -190,3 +190,36 @@ INVITE_REQUESTS_DAY = RateLimit(limit=10, seconds=24 * 60 * 60)
 INVITE_CHECKS = RateLimit(limit=10, seconds=60)
 # Registrations per client address (public; each hashes a password, ~0.8 s of CPU).
 REGISTRATIONS = RateLimit(limit=5, seconds=60 * 60)
+
+# Community writes per user (moderation): discussions started, discussion comments and glyph
+# annotations, each short-term and per day.
+DISCUSSIONS = RateLimit(limit=5, seconds=60 * 60)
+COMMUNITY_COMMENTS = RateLimit(limit=10, seconds=60)
+COMMUNITY_COMMENTS_DAILY = RateLimit(limit=200, seconds=24 * 60 * 60)
+ANNOTATIONS = RateLimit(limit=10, seconds=60)
+ANNOTATIONS_DAILY = RateLimit(limit=200, seconds=24 * 60 * 60)
+# Mention notifications one user may send per hour: further mentions are saved but notify no one.
+MENTION_FANOUT = RateLimit(limit=50, seconds=60 * 60)
+# Account deletions tried per user (each checks a password).
+ACCOUNT_DELETIONS = RateLimit(limit=5, seconds=15 * 60)
+
+
+def check_all(limits: tuple[RateLimit, ...], key: str, message: str) -> None:
+    for limit in limits:
+        limit.check(key, message)
+
+
+def record_all(limits: tuple[RateLimit, ...], key: str) -> None:
+    for limit in limits:
+        limit.record(key)
+
+
+def take(limit: RateLimit, key: str, wanted: int) -> int:
+    """Record up to `wanted` events for `key` within the limit; how many were allowed."""
+    allowed = 0
+    for _ in range(wanted):
+        if limit.blocked_for(key):
+            break
+        limit.record(key)
+        allowed += 1
+    return allowed

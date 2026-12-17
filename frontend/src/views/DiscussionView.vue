@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { communityApi } from '../composables/communityApi'
-import { sessionUser } from '../state/session'
+import { sessionAdmin, sessionUser } from '../state/session'
 import TabletOverlay from '../components/analysis/TabletOverlay.vue'
 import FractionCheck from '../components/analysis/FractionCheck.vue'
 import LoadingIndicator from '../components/LoadingIndicator.vue'
@@ -21,6 +21,7 @@ const loading = ref(false)
 const pending = ref(false)
 const error = ref('')
 const commentsError = ref('')
+const loginNeeded = ref(false)
 const imageError = ref(false)
 const selectedSymbol = ref(null)
 const mentionComposer = ref(null)
@@ -29,7 +30,59 @@ const tabletName = computed(() => (discussion.value?.tablet_filename || '').repl
 const canDiscussSymbols = computed(
   () => Boolean(sessionUser.value) && sessionUser.value.id === discussion.value?.author_id,
 )
+const canDeleteDiscussion = computed(
+  () =>
+    Boolean(sessionUser.value) &&
+    (sessionUser.value.id === discussion.value?.author_id || sessionAdmin.value),
+)
 let requestId = 0
+
+function canDeleteComment(comment) {
+  return (
+    Boolean(sessionUser.value) &&
+    !comment.removed &&
+    (comment.author_id === sessionUser.value.id || sessionAdmin.value)
+  )
+}
+
+async function removeComment(comment) {
+  const own = comment.author_id === sessionUser.value?.id
+  const question = own
+    ? 'Delete your comment? It will show as deleted.'
+    : `Remove ${comment.author_username}'s comment as a moderator?`
+  if (!window.confirm(question)) return
+  commentsError.value = ''
+  try {
+    await communityApi(`/discussions/${discussion.value.id}/comments/${comment.id}`, {
+      method: 'DELETE',
+    })
+    Object.assign(comment, {
+      removed: own ? 'author' : 'moderator',
+      removed_text: own ? 'Deleted by its author.' : 'Removed by a moderator.',
+      body: '',
+      mentions: [],
+      author_id: null,
+      author_username: null,
+    })
+  } catch (failure) {
+    commentsError.value = failure.message
+  }
+}
+
+async function removeDiscussion() {
+  const own = discussion.value.author_id === sessionUser.value?.id
+  const question = own
+    ? 'Delete this discussion? Its image and comments will no longer be shown, and it cannot be shared again.'
+    : 'Remove this discussion as a moderator? Its image and comments will no longer be shown.'
+  if (!window.confirm(question)) return
+  error.value = ''
+  try {
+    await communityApi(`/discussions/${discussion.value.id}`, { method: 'DELETE' })
+    await router.push('/community')
+  } catch (failure) {
+    error.value = failure.message
+  }
+}
 
 function openSymbolDiscussion(symbol) {
   if (canDiscussSymbols.value) selectedSymbol.value = symbol
@@ -59,6 +112,7 @@ async function load() {
   draft.value = ''
   error.value = ''
   commentsError.value = ''
+  loginNeeded.value = false
   imageError.value = false
   loading.value = true
   pending.value = false
@@ -74,7 +128,10 @@ async function load() {
       if (request === requestId) commentsError.value = failure.message
     }
   } catch (failure) {
-    if (request === requestId) error.value = failure.message
+    if (request === requestId) {
+      error.value = failure.message
+      loginNeeded.value = failure.status === 401
+    }
   } finally {
     if (request === requestId) loading.value = false
   }
@@ -128,7 +185,13 @@ onBeforeUnmount(() => {
     <RouterLink to="/community" class="underline">← Community</RouterLink>
     <LoadingIndicator v-if="loading" class="mt-6" label="Loading discussion…" />
     <p v-if="error" role="alert" class="mt-6 text-conf-low">{{ error }}</p>
-    <button v-if="error" type="button" class="mt-4 rounded bg-bar px-6 py-2" @click="load">
+    <RouterLink
+      v-if="loginNeeded"
+      :to="{ path: '/login', query: { redirect: route.fullPath } }"
+      class="mt-4 inline-block underline"
+      >Log in</RouterLink
+    >
+    <button v-else-if="error" type="button" class="mt-4 rounded bg-bar px-6 py-2" @click="load">
       Try again
     </button>
     <template v-if="discussion">
@@ -146,6 +209,23 @@ onBeforeUnmount(() => {
         :initial-score="discussion.score"
       />
       <p v-else class="mt-3 text-ink/80">{{ discussion.score }} points</p>
+      <p class="mt-2 text-sm text-ink/80">
+        {{
+          discussion.image_public
+            ? 'The image is shown to everyone, including visitors who are not logged in.'
+            : 'The image is shown to logged-in members only.'
+        }}
+      </p>
+      <button
+        v-if="canDeleteDiscussion"
+        type="button"
+        class="mt-2 cursor-pointer text-sm underline"
+        @click="removeDiscussion"
+      >
+        {{
+          discussion.author_id === sessionUser?.id ? 'Delete this discussion' : 'Remove discussion'
+        }}
+      </button>
       <nav
         v-if="discussion.tablet_filename"
         class="mt-6 rounded-xl border border-ink/20 p-4"
@@ -276,18 +356,36 @@ onBeforeUnmount(() => {
         </p>
         <ol aria-label="Comments" class="mt-4 divide-y divide-ink/10">
           <li v-for="comment in comments" :key="comment.id" class="py-4">
-            <p class="text-sm">
-              <strong>{{ comment.author_username }}</strong> ·
-              <time :datetime="comment.created_at" class="text-ink/80">{{
-                new Date(comment.created_at).toLocaleString()
-              }}</time>
-            </p>
-            <MentionText
-              :body="comment.body"
-              :mentions="comment.mentions || []"
-              class="mt-2"
-              @preview="previewTarget = $event"
-            />
+            <template v-if="comment.removed">
+              <p class="text-sm italic text-ink/80" data-testid="removed-comment">
+                {{ comment.removed_text }} ·
+                <time :datetime="comment.created_at">{{
+                  new Date(comment.created_at).toLocaleString()
+                }}</time>
+              </p>
+            </template>
+            <template v-else>
+              <p class="text-sm">
+                <strong>{{ comment.author_username }}</strong> ·
+                <time :datetime="comment.created_at" class="text-ink/80">{{
+                  new Date(comment.created_at).toLocaleString()
+                }}</time>
+              </p>
+              <MentionText
+                :body="comment.body"
+                :mentions="comment.mentions || []"
+                class="mt-2"
+                @preview="previewTarget = $event"
+              />
+              <button
+                v-if="canDeleteComment(comment)"
+                type="button"
+                class="mt-1 cursor-pointer text-sm underline"
+                @click="removeComment(comment)"
+              >
+                {{ comment.author_id === sessionUser?.id ? 'Delete' : 'Remove' }}
+              </button>
+            </template>
           </li>
         </ol>
         <p v-if="commentsError" role="alert" class="mt-4 text-conf-low">{{ commentsError }}</p>

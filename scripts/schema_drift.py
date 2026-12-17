@@ -57,6 +57,7 @@ MIGRATIONS = [
     "migration-invites/301_invites.sql",
     "migration-auth/401_password_reset.sql",
     "migration-auth/402_retire_dev_account.sql",
+    "migration-privacy/501_privacy_moderation.sql",
 ]
 # Migrations written to be run once (they say so at the top); every other one must be safe to
 # run again, and the check applies those a second time to prove it.

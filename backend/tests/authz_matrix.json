@@ -35,6 +35,24 @@
   "shared_view": 204,
   "user": 403
  },
+ "DELETE /community/discussions/{discussion_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "DELETE /community/discussions/{discussion_id}/comments/{comment_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
  "DELETE /corrections/{correction_id}": {
   "admin": 503,
   "anonymous": 401,
@@ -61,6 +79,15 @@
   "shared_edit": 200,
   "shared_view": 200,
   "user": 200
+ },
+ "DELETE /users/me": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
  },
  "DELETE /users/me/comments/{comment_id}": {
   "admin": 503,

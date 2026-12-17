@@ -317,6 +317,29 @@ describe('Glyph occurrences pane', () => {
     expect(wrapper.findAll('[data-testid="glyph-comment"]')).toHaveLength(1)
   })
 
+  it('lets an admin remove someone else’s comment after asking', async () => {
+    const me = { user: { id: 1, username: 'me', email: 'm@x.io' }, csrf_token: 'csrf', admin: true }
+    const fetch = api({
+      '/api/users/me': () => json(me),
+      'DELETE /api/glyphs/annotations/8': () => ({ ok: true, status: 204 }),
+    })
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    await render(fetch)
+    acceptSession(me)
+    await flushPromises()
+    const other = () => wrapper.findAll('[data-testid="glyph-comment"]')[1]
+    expect(other().get('button').text()).toBe('Remove')
+    await other().get('button').trigger('click')
+    await flushPromises()
+    expect(fetch.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false)
+    await other().get('button').trigger('click')
+    await flushPromises()
+    const remove = fetch.mock.calls.find(([, options]) => options?.method === 'DELETE')
+    expect(remove[0]).toBe('/api/glyphs/annotations/8')
+    expect(wrapper.findAll('[data-testid="glyph-comment"]')).toHaveLength(1)
+    vi.restoreAllMocks()
+  })
+
   it('loads more occurrences and ticks the new ones too', async () => {
     const fetch = api({
       'offset=0': () => json(page(ITEMS.slice(0, 2), { total: 3 })),

@@ -9,7 +9,7 @@
 // reference?: { tablet, position } }. Nothing is fetched until a selection arrives.
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { loadSession, sessionFetch, sessionUser } from '../../state/session'
+import { loadSession, sessionAdmin, sessionFetch, sessionUser } from '../../state/session'
 import SignPreview from '../signs/SignPreview.vue'
 import '../analysis/linearA.css'
 
@@ -315,6 +315,10 @@ async function submit() {
 
 async function remove(comment) {
   postError.value = notice.value = ''
+  // An admin removing someone else's comment: ask first, it is then kept only in the record.
+  const others = sessionUser.value && sessionUser.value.id !== comment.author.id
+  if (others && !window.confirm(`Remove ${comment.author.username}'s comment as a moderator?`))
+    return
   try {
     const response = await sessionFetch(`/api/glyphs/annotations/${comment.id}`, {
       method: 'DELETE',
@@ -601,12 +605,12 @@ const when = (iso) => new Date(iso).toISOString().slice(0, 10)
             >
           </p>
           <button
-            v-if="sessionUser && sessionUser.id === comment.author.id"
+            v-if="sessionUser && (sessionUser.id === comment.author.id || sessionAdmin)"
             type="button"
             class="mt-1 cursor-pointer underline hover:text-accent"
             @click="remove(comment)"
           >
-            Delete
+            {{ sessionUser.id === comment.author.id ? 'Delete' : 'Remove' }}
           </button>
         </li>
       </ul>

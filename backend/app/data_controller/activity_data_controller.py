@@ -36,7 +36,7 @@ class ActivityDataController(DataController):
             "SELECT e.position, COUNT(*) AS n FROM ("
             "SELECT t.position, a.created_at FROM glyph_annotation a "
             "JOIN glyph_annotation_target t ON t.annotation_id = a.id "
-            "WHERE t.tablet_id = %s AND NOT (a.author_id <=> %s) "
+            "WHERE t.tablet_id = %s AND NOT (a.author_id <=> %s) AND a.removed_at IS NULL "
             "UNION ALL SELECT b.source_box_id, c.created_at FROM box_comment c "
             f"JOIN (SELECT b.id, b.source_box_id {copies}) b ON b.id = c.box_id WHERE NOT (c.author_id <=> %s) "
             "UNION ALL SELECT b.source_box_id, ch.created_at FROM box_change ch "

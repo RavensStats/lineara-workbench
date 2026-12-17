@@ -52,6 +52,9 @@ A new model is a new release and a new entry in the manifest, reviewed in a pull
 Anyone can register and correct boxes, so the admin export takes admins' and reviewers' copies
 unless asked for everyone's (`owner_trusted` marks each copy).
 
+## Account deletion and moderation
+See docs/privacy.md: deleting an account pseudonymises it and removes its private data and
+uploaded image files; removals of community content are recorded in `moderation_action`.
+
 ## Left for later
-- Deleting an account deletes its records but not its uploaded image files.
 - There is no per-user disk quota beyond the daily upload count.

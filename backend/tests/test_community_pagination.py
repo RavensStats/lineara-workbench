@@ -67,7 +67,7 @@ def test_empty_page_stops_pagination(monkeypatch):
     "method, expected_sql",
     [
         ("get_discussion_by_author", "u.username LIKE %s"),
-        ("get_discussion_by_tablet_name", "p.sign_id IS NULL AND p.title LIKE %s"),
+        ("get_discussion_by_tablet_name", "p.removed_at IS NULL AND p.title LIKE %s"),
     ],
 )
 def test_search_is_parameterized_and_wildcards_are_literal(monkeypatch, method, expected_sql):

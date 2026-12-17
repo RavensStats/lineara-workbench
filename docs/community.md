@@ -56,10 +56,12 @@ Paths below are backend paths; the frontend uses the `/api` proxy prefix.
 | --- | --- | --- |
 | GET | `/analysis/{analysis_id}/image` | Owner only; private image |
 | POST | `/community/discussions` | Session + CSRF; `{analysis_id, title, sign_id?}`; owner only |
-| GET | `/community/discussions?limit=30&filter_by=recent&cursor=…` | Public; `{items, parents, next_cursor}`, newest first |
-| GET | `/community/discussions/{id}` | Public; author, title, date, image URL, tablet ancestry, saved result or selected symbol |
-| GET | `/community/discussions/{id}/image` | Public tablet image or PNG crop of the shared symbol |
-| GET | `/community/discussions/{id}/comments` | Public; complete thread in chronological order |
+| GET | `/community/discussions?limit=30&filter_by=recent&cursor=…` | Readers (see below); `{items, parents, next_cursor}`, newest first |
+| GET | `/community/discussions/{id}` | Readers; author, title, date, image URL, `image_public`, tablet ancestry, saved result or selected symbol |
+| GET | `/community/discussions/{id}/image` | Tablet image or PNG crop of the shared symbol: logged-in users, and visitors only when `image_public` |
+| GET | `/community/discussions/{id}/comments` | Readers; complete thread in chronological order, removed comments as placeholders |
+| DELETE | `/community/discussions/{id}` | Its author, or an admin; see docs/privacy.md |
+| DELETE | `/community/discussions/{id}/comments/{comment_id}` | Its author, or an admin |
 | POST | `/community/discussions/{id}/comments` | Session + CSRF; `{body}`; any logged-in user |
 
 Titles are 1–160 characters after trimming and unique across **all** discussions.
@@ -155,7 +157,7 @@ through the analysis ID, so it also appears if shared later. Sharing a symbol
 never creates a general discussion automatically. The history's `discussion_id`
 continues to refer only to the general discussion.
 
-Community is readable without login; posting requires login. Comments append on
+Who may read the community is set by `COMMUNITY_VISIBILITY` (`members`, the default, or `public`; docs/privacy.md); posting requires login. Comments append on
 successful submission. Reload the discussion to see comments posted by others;
 this version has no live updates, nested replies, or public comment editing.
 

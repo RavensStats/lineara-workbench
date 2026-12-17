@@ -308,6 +308,15 @@ class BoxSetDataController(DataController):
         rows = self._rows(self.CONTRIBUTORS, (set_id, set_id))
         return [row["username"] for row in rows]
 
+    def contributor_ids(self, set_id: int) -> list[int]:
+        """The user ids behind contributors(), stored in releases and named when read."""
+        rows = self._rows(
+            "SELECT b.source_author_id AS id FROM box b WHERE b.set_id = %s AND b.source_author_id IS NOT NULL "
+            "UNION SELECT c.author_id FROM box_change c WHERE c.set_id = %s AND c.author_id IS NOT NULL",
+            (set_id, set_id),
+        )
+        return sorted({int(row["id"]) for row in rows})
+
     def load(self, set_id: int) -> dict | None:
         """The copy with its owner, source and every box (deleted ones too, for undo); None if missing.
 
