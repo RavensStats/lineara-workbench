@@ -2,7 +2,7 @@
 --
 -- The development account (dev@ase3.com / dev) used to be created by init.sql and is now only in
 -- dev-seed.sql. Any account still using its published password loses that password and its
--- roles. Nothing is deleted (its work stays), and nothing ever creates the account again; an
+-- roles. Nothing is deleted (its work stays), and nothing ever creates the account again. An
 -- admin can give it a new password with a reset link from the Admin page if it is needed.
 UPDATE `user`
 SET password = '!disabled: the published development password was removed',

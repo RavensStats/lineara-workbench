@@ -103,10 +103,10 @@ def test_the_development_account_is_found_and_retired_by_its_migration():
         script = (DATABASE / "migration-auth" / "402_retire_dev_account.sql").read_text(
             encoding="utf-8"
         )
-        for chunk in script.split(";"):
-            lines = [line for line in chunk.splitlines() if not line.strip().startswith("--")]
-            if "\n".join(lines).strip():
-                cursor.execute("\n".join(lines))
+        code = "\n".join(line for line in script.splitlines() if not line.strip().startswith("--"))
+        for statement in code.split(";"):
+            if statement.strip():
+                cursor.execute(statement)
         cursor.execute("SELECT COUNT(*) FROM `user` WHERE password = %s", (DEV_SEED_HASH,))
         assert cursor.fetchone()[0] == 0
         cursor.execute("SELECT is_admin, is_reviewer FROM `user` WHERE email = 'dev@ase3.com'")
