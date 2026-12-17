@@ -1,0 +1,1037 @@
+{
+ "DELETE /bookmarks/{slug}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "DELETE /box-sets/{set_id}": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 409,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "DELETE /box-sets/{set_id}/comments/{comment_id}": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 204,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "DELETE /box-sets/{set_id}/shares/{user_id}": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 204,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 204,
+  "user": 403
+ },
+ "DELETE /glyphs/annotations/{annotation_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "DELETE /tablets/{slug}/vote": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "DELETE /users/me/comments/{comment_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /admin/export/corrections": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /admin/export/corrections.zip": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /admin/invite-requests": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /admin/invites": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /admin/users": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /admin/users/{user_id}/voting": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /analysis/{analysis_id}/box-set": {
+  "admin": 404,
+  "anonymous": 401,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
+ },
+ "GET /analysis/{analysis_id}/corrections": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /analysis/{analysis_id}/image": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /benchmarks": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /benchmarks/{version}": {
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
+ },
+ "GET /bookmarks": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /box-sets/{set_id}": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /box-sets/{set_id}/changes": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /box-sets/{set_id}/comments": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /box-sets/{set_id}/image": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /box-sets/{set_id}/releases": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /box-sets/{set_id}/shares": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /community/discussions": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/discussions/{discussion_id}": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/discussions/{discussion_id}/comments": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/discussions/{discussion_id}/image": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/discussions/{discussion_id}/mentions": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/discussions/{discussion_id}/vote": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/linked": {
+  "admin": 422,
+  "anonymous": 422,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "GET /community/symbols/{analysis_id}/{sign_id}": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /community/symbols/{analysis_id}/{sign_id}/image": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /config": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /corpus/search": {
+  "admin": 422,
+  "anonymous": 422,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "GET /corrections": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 503,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /corrections/catalogue": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /corrections/export": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 503,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /editions/{release_id}": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /editions/{release_id}/export.{fmt}": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /glyphs/characters": {
+  "admin": 422,
+  "anonymous": 422,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "GET /glyphs/{sign}/annotations": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /glyphs/{sign}/occurrences": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /glyphs/{sign}/preview.png": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /health": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /invites/{token}": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /notifications": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /notifications/unread-count": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /queues/close-votes": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /queues/disagreement": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /queues/low-confidence": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /queues/no-edition": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablet-demo/ht13": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablet-demo/ht13/predictions": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/download": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /tablets/{slug}/box-set": {
+  "admin": 404,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
+ },
+ "GET /tablets/{slug}/boxes": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/{slug}/compare": {
+  "admin": 422,
+  "anonymous": 401,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "GET /tablets/{slug}/editions": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/{slug}/fraction-signs": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/{slug}/glyph-activity": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /tablets/{slug}/image": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/{slug}/reading": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/{slug}/signs/{position}.png": {
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
+ },
+ "GET /tablets/{slug}/thumbnail.png": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /tablets/{slug}/versions": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /users/me": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /users/me/analyses": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /users/me/analyses/{analysis_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /users/me/analyses/{analysis_id}/comments": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "GET /users/me/shared-copies": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "GET /users/search": {
+  "admin": 422,
+  "anonymous": 401,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "GET /users/{user_id}/email": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 503,
+  "user": 404
+ },
+ "GET /users/{user_id}/username": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 503,
+  "user": 404
+ },
+ "PATCH /admin/users/{user_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "PATCH /box-sets/{set_id}": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 403,
+  "shared_edit": 200,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invite-requests/{request_id}/approve": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invite-requests/{request_id}/reject": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invites": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invites/{invite_id}/revoke": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/users/{user_id}/password-reset": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /analysis": {
+  "admin": 422,
+  "anonymous": 401,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "POST /analysis/{analysis_id}/corrections": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /box-sets": {
+  "admin": 201,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 201,
+  "shared_edit": 201,
+  "shared_view": 201,
+  "user": 201
+ },
+ "POST /box-sets/merge": {
+  "admin": 422,
+  "anonymous": 401,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "POST /box-sets/{set_id}/changes/{change_id}/revert": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 403,
+  "shared_edit": 200,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /box-sets/{set_id}/comments": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 201,
+  "reviewer": 403,
+  "shared_edit": 201,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /box-sets/{set_id}/releases": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 409,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /community/discussions": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /community/discussions/{discussion_id}/comments": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /corrections/{correction_id}/review": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 503,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /glyphs/seen": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /glyphs/sketch": {
+  "admin": 422,
+  "anonymous": 422,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "POST /glyphs/{sign}/annotations": {
+  "admin": 422,
+  "anonymous": 401,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "POST /glyphs/{sign}/occurrences/search": {
+  "admin": 422,
+  "anonymous": 401,
+  "owner": 422,
+  "reviewer": 422,
+  "shared_edit": 422,
+  "shared_view": 422,
+  "user": 422
+ },
+ "POST /invites/requests": {
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
+ },
+ "POST /notifications/read": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
+ "POST /tablets/download": {
+  "admin": 409,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /tablets/{slug}/edition-override/clear": {
+  "admin": 404,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /users/login": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/logout": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/me/analyses/{analysis_id}/comments": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/me/password": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/password-reset": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/password-reset/check": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/register": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "PUT /admin/users/{user_id}/voting": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "PUT /bookmarks/{slug}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "PUT /box-sets/{set_id}/everyone": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "PUT /box-sets/{set_id}/shares/{user_id}": {
+  "admin": 403,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "PUT /community/discussions/{discussion_id}/vote": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "PUT /tablets/{slug}/edition-override": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "PUT /tablets/{slug}/vote": {
+  "admin": 200,
+  "anonymous": 401,
+  "owner": 200,
+  "reviewer": 403,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ }
+}
