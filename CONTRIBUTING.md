@@ -16,6 +16,10 @@ repository root.
 | Trained sign reader | The trained detector and classifier on HT13 and an uploaded tablet | `models/` from `python scripts/fetch_models.py` | (included above; skipped without the models) |
 | API contract | `contract/openapi.json` matches the backend, and the frontend only calls endpoints and reads fields that exist in it | Nothing running | Backend: `backend/tests/test_api_contract.py`; frontend: `ApiContract.spec.js` |
 | MySQL integration | Registration, login, uniqueness, profile fields and the seed account against a real database | MySQL initialized by `init.sql` | `RUN_MYSQL_TESTS=1 uv run --project backend --no-sync python -m pytest backend/tests -m mysql` |
+| Access matrix | Every route in the contract, called as a visitor, a user, the owner, view and edit sharers, a reviewer and an admin, answers the status in `backend/tests/authz_matrix.json`; every write refuses a missing CSRF token | Nothing running | `backend/tests/test_authz_matrix.py`; after an intended change regenerate with `UPDATE_AUTHZ_MATRIX=1` and read the diff |
+| Properties | Undo restores a batch, box matching, the search query parser, for many generated inputs (Hypothesis) | Nothing running | `backend/tests/test_properties.py` |
+| Concurrency | Two approvals, a release and a save, two overrides or two votes at the same moment end in one legal state | MySQL initialized by `init.sql` | `backend/tests/test_concurrency_mysql.py` (with the MySQL tests) |
+| Schema drift | `init.sql` and the migrations applied in order give the same tables, columns, indexes, keys, checks and triggers; the migrations can be run twice | MySQL (root) | `python scripts/schema_drift.py --mysql "docker exec -i ase-mysql mysql -uroot -proot"` |
 | Frontend unit | Vue components and views, with `fetch` stubbed | Nothing running | `npm --prefix frontend run test:unit -- --run` |
 | Browser end-to-end | Sign up, log out, log in, wrong password, a refused upload, and HT 13 read by the trained reader with boxes, fraction check and history, in Chromium against the real frontend, backend and MySQL | MySQL, `models/` from `fetch_models.py --tag signs-v1`, Chromium | `cd e2e && npx playwright test` |
 | Research | `fraction-solver` on synthetic data | Nothing running | `uv run --project fraction-solver --no-sync python -m pytest fraction-solver/tests -ra` |
@@ -198,3 +202,11 @@ differences from GitHub: the upload steps are skipped (reports stay in
 ```bash
 act pull_request -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --bind
 ```
+
+## Order and time
+
+The backend tests run in a random order (pytest-randomly, a dev dependency); the seed is
+printed at the top of the run, and `-p randomly --randomly-seed=N` repeats an order. A test
+must not depend on what another left behind. Tests about time use the `clock` fixture
+(`backend/tests/conftest.py`), which freezes the rate limits' clock and the timestamps the
+data controllers write; move it with `clock.advance(seconds)` instead of sleeping.

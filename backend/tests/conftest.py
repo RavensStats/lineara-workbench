@@ -68,3 +68,49 @@ def notifications(monkeypatch):
     recorder = RecordedNotifications()
     monkeypatch.setattr(module, "SINK", recorder)
     return recorder
+
+
+class FrozenClock:
+    """A clock that only moves when a test says so: `clock.advance(seconds)`."""
+
+    START = 1_000_000.0
+
+    def __init__(self):
+        from datetime import datetime
+
+        self.seconds = 0.0
+        self.epoch = datetime(2026, 12, 1, 12, 0, 0)
+
+    def monotonic(self) -> float:
+        return self.START + self.seconds
+
+    def now(self):
+        from datetime import timedelta
+
+        return self.epoch + timedelta(seconds=self.seconds)
+
+    def advance(self, seconds: float) -> None:
+        self.seconds += seconds
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Freeze time for the app's time-based rules: rate-limit windows (time.monotonic) and the
+    timestamps the data controllers write (their `_now`). Tests then move it with advance()."""
+    from backend.app import notifications, rate_limit
+    from backend.app.data_controller import (
+        activity_data_controller,
+        box_set_data_controller,
+        edition_data_controller,
+    )
+
+    frozen = FrozenClock()
+    monkeypatch.setattr(rate_limit.time, "monotonic", frozen.monotonic)
+    for module in (
+        notifications,
+        activity_data_controller,
+        box_set_data_controller,
+        edition_data_controller,
+    ):
+        monkeypatch.setattr(module, "_now", frozen.now)
+    return frozen
