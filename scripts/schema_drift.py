@@ -53,6 +53,9 @@ MIGRATIONS = [
     "migration-workbench/206_tablet_bookmarks.sql",
     "migration-workbench/207_notifications.sql",
     "migration-integrity/301_state_machine_integrity.sql",
+    "migration-invites/301_invites.sql",
+    "migration-auth/401_password_reset.sql",
+    "migration-auth/402_retire_dev_account.sql",
 ]
 # Migrations written to be run once (they say so at the top); every other one must be safe to
 # run again, and the check applies those a second time to prove it.

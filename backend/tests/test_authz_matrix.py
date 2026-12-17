@@ -31,7 +31,8 @@ from backend.app.data_controller import user_data_controller
 from backend.app.auth import COOKIE_NAME, csrf_token, token_hash
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.main import app
-from backend.app.rate_limit import COMMENTS, FAILED_LOGINS, SKETCHES, UPLOADS
+from backend.app import rate_limit
+from backend.app.rate_limit import Backoff, KnownClients, RateLimit
 from backend.app.model.user import Account
 from backend.app.routes import tablet_demo_routes
 from backend.app.routes.box_set_routes import get_box_set_data_controller
@@ -76,6 +77,9 @@ PARAMS = {
     "version": "v1",
     "fmt": "json",
     "sign_id": "1",
+    "request_id": "1",
+    "invite_id": "1",
+    "token": "t" * 43,
 }
 
 BOX = {"x": 0.1, "y": 0.1, "w": 0.1, "h": 0.2}
@@ -107,6 +111,11 @@ BODIES = {
     "PUT /tablets/{slug}/vote": {"release_id": 1},
     "POST /users/login": {"username": "nobody", "password": "wrong"},
     "POST /users/me/analyses/{analysis_id}/comments": {"body": "A comment"},
+    "POST /admin/invites": {"email": "new@example.com"},
+    "POST /invites/requests": {"name": "A Scholar", "email": "new@example.com", "reason": REASON},
+    "POST /users/me/password": {"current_password": "wrong", "new_password": "a-new-password"},
+    "POST /users/password-reset": {"token": "t" * 43, "new_password": "a-new-password"},
+    "POST /users/password-reset/check": {"token": "t" * 43},
     "POST /users/register": {
         "email": "new@example.com",
         "username": "newcomer",
@@ -118,6 +127,9 @@ BODIES = {
 NO_CSRF = {
     "POST /users/login": "no session yet; needs the X-Requested-With header instead",
     "POST /users/register": "no session yet; needs the X-Requested-With header instead",
+    "POST /invites/requests": "no session yet; needs the X-Requested-With header instead",
+    "POST /users/password-reset": "no session; the one-time token is the credential, plus X-Requested-With",
+    "POST /users/password-reset/check": "no session; reads the token's account, changes nothing",
     "POST /glyphs/sketch": "public search: reads an image, changes nothing",
     "POST /glyphs/{sign}/occurrences/search": "public search: reads an image, changes nothing",
 }
@@ -198,6 +210,13 @@ def call(client: TestClient, method: str, path: str):
     return client.request(method, url)
 
 
+def reset_limits():
+    """Every rate limit and lockout, so one role's calls never change another's answer."""
+    for limit in vars(rate_limit).values():
+        if isinstance(limit, (RateLimit, Backoff, KnownClients)):
+            limit.reset()
+
+
 @pytest.fixture
 def stage(monkeypatch, corpus_index):  # noqa: F811
     sessions = {}
@@ -235,8 +254,7 @@ def stage(monkeypatch, corpus_index):  # noqa: F811
         app.dependency_overrides[get_box_set_data_controller] = lambda: boxes
         app.dependency_overrides[get_edition_data_controller] = lambda: editions
         app.dependency_overrides[notifications_dependency] = lambda: notes
-        for limit in (COMMENTS, FAILED_LOGINS, UPLOADS, SKETCHES):
-            limit.reset()
+        reset_limits()
         owner = as_role(setup, "owner")  # comment 1, change 1 (version 1), release 1, a vote
         box_id = owner.get("/box-sets/1").json()["boxes"][0]["id"]
         made = owner.post("/box-sets/1/comments", json={"body": "First", "box_id": box_id})
@@ -248,8 +266,7 @@ def stage(monkeypatch, corpus_index):  # noqa: F811
         assert saved.status_code == 200, saved.text
         assert owner.post("/box-sets/1/releases", json={"version": 1}).status_code == 201
         editions.vote("HT-1", 8, 1)
-        for limit in (COMMENTS, FAILED_LOGINS, UPLOADS, SKETCHES):
-            limit.reset()
+        reset_limits()
 
     yield prepare
     setup.__exit__(None, None, None)

@@ -80,6 +80,24 @@
   "shared_view": 403,
   "user": 403
  },
+ "GET /admin/invite-requests": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "GET /admin/invites": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
  "GET /admin/users": {
   "admin": 503,
   "anonymous": 401,
@@ -287,6 +305,15 @@
   "shared_view": 503,
   "user": 503
  },
+ "GET /config": {
+  "admin": 200,
+  "anonymous": 200,
+  "owner": 200,
+  "reviewer": 200,
+  "shared_edit": 200,
+  "shared_view": 200,
+  "user": 200
+ },
  "GET /corpus/search": {
   "admin": 422,
   "anonymous": 422,
@@ -385,6 +412,15 @@
   "shared_edit": 200,
   "shared_view": 200,
   "user": 200
+ },
+ "GET /invites/{token}": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
  },
  "GET /notifications": {
   "admin": 200,
@@ -665,6 +701,51 @@
   "shared_view": 403,
   "user": 403
  },
+ "POST /admin/invite-requests/{request_id}/approve": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invite-requests/{request_id}/reject": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invites": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/invites/{invite_id}/revoke": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/users/{user_id}/password-reset": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
  "POST /analysis": {
   "admin": 422,
   "anonymous": 401,
@@ -791,6 +872,15 @@
   "shared_view": 422,
   "user": 422
  },
+ "POST /invites/requests": {
+  "admin": 404,
+  "anonymous": 404,
+  "owner": 404,
+  "reviewer": 404,
+  "shared_edit": 404,
+  "shared_view": 404,
+  "user": 404
+ },
  "POST /notifications/read": {
   "admin": 200,
   "anonymous": 401,
@@ -839,6 +929,33 @@
  "POST /users/me/analyses/{analysis_id}/comments": {
   "admin": 503,
   "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/me/password": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/password-reset": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
+ "POST /users/password-reset/check": {
+  "admin": 503,
+  "anonymous": 503,
   "owner": 503,
   "reviewer": 503,
   "shared_edit": 503,
