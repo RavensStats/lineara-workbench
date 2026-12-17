@@ -31,7 +31,6 @@ def test_files_are_pointed_at_the_scratch_database():
     )
 
 
-
 def test_run_once_migrations_are_known_migrations():
     module = drift_module()
     assert module.RUN_ONCE <= set(module.MIGRATIONS)
