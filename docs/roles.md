@@ -46,12 +46,18 @@ From then on, admins manage roles on the **Admin** page.
 | `GET /admin/users?q=&limit=&offset=` | admins | users whose username or email contains `q` (literally, `%` and `_` included), by username, 50 per page, with the total |
 | `PATCH /admin/users/{id}` | admins, with the CSRF token | sets `admin`, `reviewer` or both; a missing role is left as it is |
 | `POST /admin/users/{id}/password-reset` | admins, with the CSRF token | a one-time link for that account to set a new password (see below) |
+| `POST /admin/users/{id}/suspend` | admins, with the CSRF token | suspends the account, with a `reason` of at least 15 characters (see below) |
+| `POST /admin/users/{id}/unsuspend` | admins, with the CSRF token | lifts the suspension, with a `reason` |
 
 `/users/me` and the login response carry `admin` and `reviewer` flags beside the
 user; the user object itself is unchanged.
 
+Each user row carries its `state` (`active`, `suspended` or `deleted`) and, while suspended, when
+and why.
+
 Errors: 401 when logged out, 403 for non-admins or a missing CSRF token, 404 for an
-unknown user, 409 when removing your own admin role, 422 for a body with no role,
+unknown user, 409 when removing your own admin role, when suspending yourself, or when the account
+is deleted or suspended (see below), 422 for a body with no role or a short reason,
 503 when the database is unavailable.
 
 ## Accounts and passwords
@@ -77,6 +83,17 @@ unknown user, 409 when removing your own admin role, 422 for a body with no role
   `migration-auth/401_password_reset.sql`). Using it (`POST /users/password-reset`) sets the
   password and logs the account out everywhere. This was chosen over emailed resets: it needs no
   mail server, and it cannot be used to find out which emails have accounts.
+- **Suspending an account**: an admin clicks *Suspend* on the **Admin** page and gives a reason
+  (kept in `moderation_action`). The account is logged out everywhere and its unused reset links
+  stop working. Until an admin lifts the suspension (*Lift suspension*, also with a reason) it
+  cannot log in (it gets the same answer as a wrong password), and it cannot be given a reset
+  link, roles or voting rights (409). Its votes are kept but not counted, and it is not offered
+  in the share and mention searches. Its password is kept, so after the suspension is lifted it
+  logs in as before. Admins cannot suspend themselves.
+- **Deleted accounts** (`former-member-<id>`, docs/privacy.md) stay deleted: they cannot log in,
+  and an admin cannot give them a reset link, roles, voting rights or a suspension (409).
+  Nothing undoes a deletion. An invite to a deleted account's `@deleted.example.com` address is
+  refused (409).
 
 ## Production start checks
 

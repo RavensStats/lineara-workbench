@@ -71,6 +71,8 @@ attempts in 15 minutes. The only admin cannot delete their account.
 shared copies, released editions, and shared or released copies you own. The account row stays
 with no email (`former-member-<id>@deleted.example.com`), no usable password, no roles and
 `deleted_at` set. The `former-member-` names and that email domain cannot be registered.
+Deletion is final: the account cannot log in, and an admin cannot give it a password reset link,
+roles, voting rights or an invite at its address (docs/state-machines.md, "Accounts").
 
 **Release contributors** are now stored as user ids and named when read, so a release shows
 `former-member-<id>` once its contributor deletes their account. Releases made before this change

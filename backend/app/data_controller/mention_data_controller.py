@@ -32,7 +32,7 @@ class MentionDataController(DataController):
     def search_user_mentions(self, cursor, q: str, limit: int, after: int) -> MentionPage:
         cursor.execute(
             "SELECT id, username FROM `user` WHERE id > %s AND username LIKE %s ESCAPE '!' "
-            "ORDER BY id LIMIT %s",
+            "AND deleted_at IS NULL AND suspended_at IS NULL ORDER BY id LIMIT %s",
             (after, literal_pattern(q), limit + 1),
         )
         rows = cursor.fetchall()

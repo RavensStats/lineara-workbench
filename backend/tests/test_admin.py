@@ -89,6 +89,9 @@ def test_admin_lists_users_with_their_roles(admin, controller, monkeypatch):
                 "admin": False,
                 "reviewer": True,
                 "reviewer_from_env": True,
+                "state": "active",
+                "suspended_at": None,
+                "suspended_reason": None,
             }
         ],
     }
@@ -161,6 +164,6 @@ def test_set_roles_updates_only_the_given_roles():
     controller.connection = MagicMock()
     controller.connection.return_value.__enter__.return_value = connection
     assert controller.set_roles(9, None, True) == ROW
-    sql, parameters = cursor.execute.call_args_list[0].args
+    sql, parameters = cursor.execute.call_args_list[1].args  # after locking the account's row
     assert sql == "UPDATE `user` SET is_reviewer = %s WHERE id = %s"
     assert parameters == (True, 9)

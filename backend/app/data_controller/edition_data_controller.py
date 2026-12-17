@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from mysql.connector.errors import IntegrityError
 
 from backend.app.data_controller.data_controller import Conflict, DataController, transition
+from backend.app.data_controller.user_data_controller import AccountInactive, lock_account_state
 
 ER_DUP_ENTRY = 1062
 
@@ -201,7 +202,7 @@ class EditionDataController(DataController):
                     "SELECT v.tablet_slug, v.release_id, COUNT(*) AS votes, "
                     "COALESCE(SUM(u.is_reviewer), 0) AS reviewers "
                     "FROM edition_vote v JOIN `user` u ON u.id = v.user_id "
-                    "WHERE u.can_vote GROUP BY v.tablet_slug, v.release_id"
+                    "WHERE u.can_vote AND u.suspended_at IS NULL GROUP BY v.tablet_slug, v.release_id"
                 )
                 votes = cursor.fetchall()
                 cursor.execute(
@@ -229,14 +230,15 @@ class EditionDataController(DataController):
                 state[slug]["override"] = row
         return state
 
-    # Votes. Only accounts that may vote are counted; their votes are kept while they may not.
+    # Votes. Only accounts that may vote, and are not suspended, are counted; their votes are kept
+    # while they may not.
 
     def vote_counts(self, slug: str) -> dict[int, tuple[int, int]]:
         """release id -> (votes, of which by reviewers)."""
         rows = self._rows(
             "SELECT v.release_id, COUNT(*) AS votes, COALESCE(SUM(u.is_reviewer), 0) AS reviewers "
             "FROM edition_vote v JOIN `user` u ON u.id = v.user_id "
-            "WHERE v.tablet_slug = %s AND u.can_vote GROUP BY v.release_id",
+            "WHERE v.tablet_slug = %s AND u.can_vote AND u.suspended_at IS NULL GROUP BY v.release_id",
             (slug,),
         )
         return {row["release_id"]: (int(row["votes"]), int(row["reviewers"])) for row in rows}
@@ -337,10 +339,16 @@ class EditionDataController(DataController):
 
     def set_voting_rights(self, user_id: int, admin_id: int, can_vote: bool, reason: str) -> bool:
         """Grant or remove; False when there is no such user. The change and its reason are kept.
-        Raises AlreadySo when the rights already are `can_vote` (nothing is logged twice)."""
+        Raises AlreadySo when the rights already are `can_vote` (nothing is logged twice), and
+        AccountInactive for a deleted or suspended account."""
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
+                state = lock_account_state(cursor, user_id)
+                if state is None:
+                    return False
+                if state != "active":
+                    raise AccountInactive(state)
                 try:
                     transition(
                         cursor,

@@ -147,6 +147,40 @@ nobody can add to it (422) until the delete is undone.
   concurrent requests cannot pass the 200-pending cap. If the lock is not free within 5 s the
   request is answered like a full queue (429, "try again later").
 
+## Accounts
+
+```
+active --suspend (admin, reason)--> suspended --lift (admin, reason)--> active
+active or suspended --delete (the account's owner, with its password)--> deleted (final)
+```
+
+`user.deleted_at` and `user.suspended_at` (`migration-accounts/601_account_states.sql`) hold the
+state; `account_state()` in `user_data_controller.py` reads it (deleted wins). Only an active
+account can be used or changed:
+
+| Rule | Enforced by |
+|---|---|
+| A deleted or suspended account cannot log in, and gets the wrong-password answer at the same cost (one dummy password check; a deleted account's `!` would fail at once and the timing would tell) | `authenticate` |
+| ...nor use a session it still has | `get_session_user` (joins on the account's state) |
+| Suspending ends every session and unused reset link, in the suspending transaction | `set_suspended` |
+| No reset link is made for a deleted or suspended account (409), and one made before cannot be checked or used | `create_password_reset`, `password_reset_user`, `reset_password` |
+| A suspension and a reset of the same account at once run one after the other: the reset either finishes first (and the suspension then ends its sessions) or sees the suspension and changes nothing | both lock the account's row first (`lock_account_state`, `SELECT ... FOR UPDATE`), then the reset link's row; `test_account_states_mysql.py` |
+| Roles and voting rights of a deleted or suspended account cannot change (409) | `set_roles`, `set_voting_rights` (each locks the account's row first) |
+| Suspending and lifting only from the other state (409 otherwise); deletion is final, so neither applies to a deleted account (409) | `set_suspended` |
+| Two admins suspending each other at once: one is refused, so the site keeps an admin who can log in | `set_suspended` locks both rows in id order and checks the acting admin is still an active admin |
+| A suspended admin does not count as "another admin" for the last-admin rules | `set_roles`, `delete_account` |
+| Every suspension and lifted suspension is logged with the admin and reason | `moderation_action` (`action` `suspend`/`unsuspend`, `content_type` `user`) in the same transaction |
+| Votes of a suspended account are kept but not counted | the vote tallies in `edition_data_controller.py` |
+| Deleted and suspended accounts are not offered when sharing or mentioning | `search_usernames`, `search_user_mentions` |
+| An invite cannot revive a deleted account: its email was replaced by `former-member-<id>@deleted.example.com`, which cannot register, and admins cannot invite that address (409). An invite to a suspended account's address cannot register a second account (the email is taken) | `create_user`, `POST /admin/invites` |
+
+Decisions: suspension keeps the password, roles and voting rights as they were, so lifting it
+restores the account exactly; roles cannot be changed while suspended, so the admin list shows
+what the account will have again. A suspended account is not told why it cannot log in (the login
+answer is the same as for a wrong password); the reason is for admins. Suspending replaces the
+earlier operator practice of editing the password hash by hand, which a reset link silently
+undid.
+
 ## Notifications
 
 * "Mark all read" sends `up_to`, the newest notification the bell shows, so one that arrived after

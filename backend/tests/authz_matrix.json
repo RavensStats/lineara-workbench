@@ -773,6 +773,24 @@
   "shared_view": 403,
   "user": 403
  },
+ "POST /admin/users/{user_id}/suspend": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
+ "POST /admin/users/{user_id}/unsuspend": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 403,
+  "reviewer": 403,
+  "shared_edit": 403,
+  "shared_view": 403,
+  "user": 403
+ },
  "POST /analysis": {
   "admin": 422,
   "anonymous": 401,
