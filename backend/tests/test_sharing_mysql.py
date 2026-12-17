@@ -31,7 +31,7 @@ def test_a_copy_is_shared_edited_by_others_and_revoked(monkeypatch):
             payload = {
                 "username": f"share{name}{index}",
                 "email": f"share-{name}-{index}@ase3.com",
-                "password": "secret",
+                "password": "secret-password",
             }
             users.append(client.post("/users/register", json=payload).json()["id"])
             client.headers["X-CSRF-Token"] = client.post("/users/login", json=payload).json()[

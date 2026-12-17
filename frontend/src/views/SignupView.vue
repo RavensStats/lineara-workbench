@@ -1,12 +1,62 @@
 <script setup>
+// Sign up. With REGISTRATION_MODE=invite it needs an invite link (/register?invite=…): the link
+// is checked first, then the usual form opens with its email filled in. Without a valid link,
+// the page offers to request an invite instead.
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import RequestInviteForm from '../components/RequestInviteForm.vue'
 import { useAuth } from '../composables/useAuth'
+import { useSiteConfig } from '../composables/useSiteConfig'
 
-const { username, email, password, pending, error, submit } = useAuth('register')
+const route = useRoute()
+const { registrationMode } = useSiteConfig()
+const INVITE = computed(() => (typeof route.query.invite === 'string' ? route.query.invite : ''))
+const inviteToken = computed(() => (registrationMode.value === 'invite' ? INVITE.value : ''))
+const { username, email, password, pending, error, submit } = useAuth('register', {
+  invite: inviteToken,
+})
+
+// '' (open mode), 'checking', 'valid', 'invalid' (bad or no link), 'error' (server unreachable)
+const CHECK = ref('')
+const ASKING = ref(false)
+
+async function checkInvite() {
+  if (registrationMode.value !== 'invite') {
+    CHECK.value = ''
+    return
+  }
+  if (!INVITE.value) {
+    CHECK.value = 'invalid'
+    return
+  }
+  CHECK.value = 'checking'
+  try {
+    const response = await fetch(`/api/invites/${encodeURIComponent(INVITE.value)}`, {
+      cache: 'no-store',
+    })
+    if (response.ok) {
+      email.value = (await response.json()).email
+      CHECK.value = 'valid'
+    } else {
+      CHECK.value = response.status === 404 ? 'invalid' : 'error'
+    }
+  } catch {
+    CHECK.value = 'error'
+  }
+}
+
+watch([registrationMode, INVITE], checkInvite, { immediate: true })
+const SHOW_FORM = computed(() => registrationMode.value !== 'invite' || CHECK.value === 'valid')
 </script>
 
 <template>
   <main class="px-4 pt-20">
-    <form class="mx-auto flex max-w-sm flex-col gap-3 rounded-3xl bg-card p-6" :aria-busy="pending" @submit.prevent="submit">
+    <form
+      v-if="SHOW_FORM"
+      class="mx-auto flex max-w-sm flex-col gap-3 rounded-3xl bg-card p-6"
+      :aria-busy="pending"
+      @submit.prevent="submit"
+    >
       <h1 class="text-center text-4xl font-black uppercase">SIGNUP</h1>
 
       <input
@@ -29,12 +79,14 @@ const { username, email, password, pending, error, submit } = useAuth('register'
         name="email"
         aria-label="Email"
         :disabled="pending"
+        :readonly="CHECK === 'valid'"
+        :title="CHECK === 'valid' ? 'The invite is for this email address.' : undefined"
         type="email"
         placeholder="Email"
         required
-        class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 focus:outline-2 focus:outline-accent"
+        class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 read-only:text-ink/70 focus:outline-2 focus:outline-accent"
       />
-      
+
       <input
         v-model="password"
         name="password"
@@ -43,15 +95,52 @@ const { username, email, password, pending, error, submit } = useAuth('register'
         type="password"
         placeholder="Password"
         autocomplete="new-password"
+        minlength="10"
+        aria-describedby="signup-password-hint"
         required
         class="w-full rounded-lg bg-page px-3 py-2 placeholder:text-ink/40 focus:outline-2 focus:outline-accent"
       />
 
-      <p v-if="error" role="alert">{{ error }}</p>
+      <p id="signup-password-hint" class="text-sm text-ink/80">At least 10 characters.</p>
 
-      <button :disabled="pending" type="submit" class="mx-auto cursor-pointer rounded bg-bar px-8 py-1.5 hover:brightness-75">
+      <p v-if="error" id="signup-error" role="alert">{{ error }}</p>
+
+      <button
+        :disabled="pending"
+        type="submit"
+        class="mx-auto cursor-pointer rounded bg-bar px-8 py-1.5 hover:brightness-75"
+      >
         Sign Up
       </button>
     </form>
+
+    <div v-else class="mx-auto flex max-w-sm flex-col gap-4">
+      <section class="rounded-3xl bg-card p-6 text-center" data-testid="invite-check">
+        <h1 class="text-4xl font-black uppercase">SIGNUP</h1>
+        <p v-if="CHECK === 'checking'" role="status" class="mt-3">Checking your invite link…</p>
+        <p v-else-if="CHECK === 'error'" role="alert" class="mt-3">
+          Unable to check your invite link. Please try again later.
+        </p>
+        <template v-else>
+          <p role="alert" class="mt-3" data-testid="invite-invalid">
+            {{
+              INVITE
+                ? 'This invite link is not valid. It may have been used, revoked or expired.'
+                : 'Registration is by invitation: you need an invite link to sign up.'
+            }}
+          </p>
+          <button
+            v-if="!ASKING"
+            type="button"
+            class="mt-4 cursor-pointer rounded bg-bar px-6 py-1.5 hover:brightness-75"
+            data-testid="request-invite-open"
+            @click="ASKING = true"
+          >
+            Request an invite
+          </button>
+        </template>
+      </section>
+      <RequestInviteForm v-if="ASKING" />
+    </div>
   </main>
 </template>

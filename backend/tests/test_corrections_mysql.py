@@ -32,7 +32,7 @@ def test_corrections_are_kept_reviewed_and_exported(monkeypatch):
             payload = {
                 "username": f"corrections-{name}-{index}",
                 "email": f"{name}-{index}@ase3.com",
-                "password": "secret",
+                "password": "secret-password",
             }
             registration = client.post("/users/register", json=payload)
             assert registration.status_code == 201

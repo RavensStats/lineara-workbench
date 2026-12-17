@@ -27,6 +27,7 @@ from backend.app.routes.queue_routes import router as queue_router
 from backend.app.routes.share_routes import router as share_router
 from backend.app.routes.comment_routes import router as comment_router
 from backend.app.routes.community_routes import router as community_router
+from backend.app.routes.invite_routes import router as invite_router
 
 
 
@@ -62,6 +63,7 @@ app.include_router(search_router)
 app.include_router(queue_router)
 app.include_router(comment_router)
 app.include_router(community_router)
+app.include_router(invite_router)
 
 @app.exception_handler(DatabaseError)
 async def database_unavailable(_request, _error):
@@ -72,7 +74,7 @@ async def database_unavailable(_request, _error):
 @app.middleware("http")
 async def private_responses(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith(("/users", "/analysis", "/corrections", "/community")):
+    if request.url.path.startswith(("/users", "/analysis", "/corrections", "/community", "/invites")):
         response.headers["Cache-Control"] = "no-store"
     return response
 

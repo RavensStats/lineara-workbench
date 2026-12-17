@@ -116,7 +116,7 @@ def test_mysql_concurrent_registrations_cannot_share_username():
             def register(email):
                 start.wait(timeout=10)
                 return client.post("/users/register", json={
-                    "email": email, "username": f"race-{token}", "password": "secret",
+                    "email": email, "username": f"race-{token}", "password": "secret-password",
                 })
 
             with ThreadPoolExecutor(max_workers=2) as executor:

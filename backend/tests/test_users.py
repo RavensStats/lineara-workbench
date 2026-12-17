@@ -80,15 +80,15 @@ def test_mysql_configuration_uses_environment(monkeypatch):
 def test_registration_stores_hash_and_returns_public_user(client, connection, username):
     cursor = connection.cursor.return_value
     cursor.lastrowid = 42
-    response = client.post("/users/register", json={"email": "Student@ASE3.com", "username": username, "password": "secret"})
+    response = client.post("/users/register", json={"email": "Student@ASE3.com", "username": username, "password": "secret-password"})
     assert response.status_code == 201
     assert response.json() == {"id": 42, "email": "student@ase3.com", "username": "Student"}
     sql, parameters = cursor.execute.call_args.args
     assert "VALUES (%s, %s, %s)" in sql
     assert parameters[0] == "student@ase3.com"
     assert parameters[1] == "Student"
-    assert verify_password("secret", parameters[2])
-    assert parameters[2] != "secret"
+    assert verify_password("secret-password", parameters[2])
+    assert parameters[2] != "secret-password"
     connection.commit.assert_called_once()
     connection.rollback.assert_not_called()
     cursor.close.assert_called_once()
@@ -103,7 +103,7 @@ def test_registration_stores_hash_and_returns_public_user(client, connection, us
 ])
 def test_duplicate_user_rolls_back_and_returns_conflict(client, connection, message, field):
     connection.cursor.return_value.execute.side_effect = IntegrityError(msg=message, errno=ER_DUP_ENTRY)
-    response = client.post("/users/register", json={"email": "dev@ase3.com", "username": "dev", "password": "dev"})
+    response = client.post("/users/register", json={"email": "dev@ase3.com", "username": "dev", "password": "dev-password"})
     assert response.status_code == 409
     assert response.json() == {"detail": {"code": "duplicate_user", "field": field}}
     connection.rollback.assert_called_once()

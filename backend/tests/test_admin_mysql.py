@@ -27,7 +27,7 @@ def test_admin_finds_users_and_changes_their_roles(monkeypatch):
         {
             "username": f"roles-{name}-{index}",
             "email": f"{name}-{index}@ase3.com",
-            "password": "secret",
+            "password": "secret-password",
         }
         for index in range(2)
     ]

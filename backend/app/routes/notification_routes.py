@@ -7,7 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel, Field
 
+from backend.app import invites
 from backend.app.auth import AuthenticatedWrite, CurrentUser
+from backend.app.invites import InviteDataController
 from backend.app.model.analysis import ApiError
 from backend.app.notifications import NotificationDataController
 
@@ -23,9 +25,32 @@ def get_notification_data_controller() -> NotificationDataController:
 Notifications = Annotated[NotificationDataController, Depends(get_notification_data_controller)]
 
 
+def get_invite_data_controller() -> InviteDataController:
+    return InviteDataController()
+
+
+Invites = Annotated[InviteDataController, Depends(get_invite_data_controller)]
+
+
+def announce_invite_requests(user, controller: InviteDataController) -> None:
+    """An admin's bell also announces invite requests that came in while the last announcement
+    was less than 10 minutes old, so they never wait for a later request. Never raises."""
+    if getattr(user, "is_admin", False) and invites.registration_mode() == "invite":
+        invites.NOTIFIER.flush(controller)
+
+
 class Notification(BaseModel):
     id: int
-    kind: Literal["share", "comment", "mention", "vote", "override", "merge", "voting_rights"]
+    kind: Literal[
+        "share",
+        "comment",
+        "mention",
+        "vote",
+        "override",
+        "merge",
+        "voting_rights",
+        "invite_request",
+    ]
     actor: str | None  # who did it (None if their account was deleted)
     message: str
     link: str | None  # where to look, a page of this app
@@ -68,9 +93,11 @@ def _item(row: dict) -> Notification:
 def list_notifications(
     user: CurrentUser,
     notifications: Notifications,
+    invite_controller: Invites,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     before: Annotated[int | None, Query(gt=0, le=2**64 - 1)] = None,
 ) -> NotificationPage:
+    announce_invite_requests(user, invite_controller)
     try:
         rows = notifications.page(user.id, limit, before)
         unread = notifications.unread(user.id)
@@ -84,7 +111,10 @@ def list_notifications(
 
 
 @router.get("/notifications/unread-count", response_model=Unread, responses=ERRORS)
-def unread_count(user: CurrentUser, notifications: Notifications) -> Unread:
+def unread_count(
+    user: CurrentUser, notifications: Notifications, invite_controller: Invites
+) -> Unread:
+    announce_invite_requests(user, invite_controller)
     try:
         return Unread(unread=notifications.unread(user.id))
     except DatabaseError as error:

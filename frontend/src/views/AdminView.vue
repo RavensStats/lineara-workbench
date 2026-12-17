@@ -1,9 +1,11 @@
 <script setup>
 // Admins find users and grant or remove the admin and reviewer roles (#80).
 // The server checks the role on every request; this page only hides what it would refuse.
+import InvitesPanel from '../components/admin/InvitesPanel.vue'
 import VotingRightsEditor from '../components/admin/VotingRightsEditor.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useSiteConfig } from '../composables/useSiteConfig'
 import { loadSession, sessionFetch, sessionUser } from '../state/session'
 
 const PAGE_SIZE = 50
@@ -13,6 +15,7 @@ const ROLES = [
 ]
 
 const router = useRouter()
+const { registrationMode } = useSiteConfig() // the Invites panel is for invite-only sign-up
 const QUERY = ref('')
 const USERS = ref([])
 const TOTAL = ref(0)
@@ -206,6 +209,8 @@ onMounted(async () => {
           </button>
         </div>
       </section>
+
+      <InvitesPanel v-if="registrationMode === 'invite'" />
 
       <form class="mt-6 flex flex-wrap items-end gap-3" role="search" @submit.prevent="search">
         <label class="flex flex-col gap-1 text-sm font-semibold" for="user-search">
