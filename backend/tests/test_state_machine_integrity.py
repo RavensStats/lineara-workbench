@@ -373,3 +373,26 @@ def test_init_sql_carries_the_integrity_migration():
     ].split("CREATE TABLE IF NOT EXISTS vote_right_change")[0].replace(
         "REFERENCES `user`(id) ON DELETE CASCADE", ""
     )
+
+
+def test_a_rate_limit_window_opens_again_exactly_when_it_ends(clock):
+    limit = RateLimit(limit=2, seconds=60)
+    limit.hit("k", "slow down")
+    clock.advance(30)
+    limit.hit("k", "slow down")
+    with pytest.raises(HTTPException) as refused:
+        limit.hit("k", "slow down")
+    assert refused.value.headers["Retry-After"] == "31"  # the first attempt leaves in 30 s
+    clock.advance(30)  # the first attempt is now exactly a window old
+    limit.hit("k", "slow down")
+
+
+def test_timestamps_follow_the_frozen_clock(clock, monkeypatch):
+    connection = MagicMock()
+    monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)
+    NotificationDataController().mark_read(7, None)
+    stamp = connection.cursor.return_value.execute.call_args.args[1][0]
+    clock.advance(5)
+    NotificationDataController().mark_read(7, None)
+    later = connection.cursor.return_value.execute.call_args.args[1][0]
+    assert (later - stamp).total_seconds() == 5
