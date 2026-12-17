@@ -1,6 +1,7 @@
 """The schema files stay complete: every migration is in the drift check's order."""
 
 import importlib.util
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,20 @@ def test_every_migration_is_in_the_drift_check():
     on_disk = {path.relative_to(DATABASE).as_posix() for path in DATABASE.glob("*/*.sql")}
     assert set(listed) == on_disk, "Add the migration to MIGRATIONS in scripts/schema_drift.py"
     assert len(listed) == len(set(listed))
+
+
+def test_file_names_give_the_apply_order():
+    """A migration's file name starts with a number that is unique across all folders, and
+    sorting by file name gives the order MIGRATIONS applies them in, so a deployment can apply
+    them by name (`sort` or `sort -V`) without reading this list. Folders only group them."""
+    listed = drift_module().MIGRATIONS
+    names = [Path(path).name for path in listed]
+    numbers = [re.match(r"(\d{3})[_-]", name) for name in names]
+    assert all(numbers), f"Name each migration NNN_name.sql: {names}"
+    numbers = [int(match.group(1)) for match in numbers]
+    assert len(set(numbers)) == len(numbers), "Two migrations share a number"
+    assert sorted(names) == names, "MIGRATIONS must be in file-name order"
+    assert numbers == sorted(numbers)
 
 
 def test_files_are_pointed_at_the_scratch_database():

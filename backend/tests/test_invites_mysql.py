@@ -1,4 +1,4 @@
-"""Real database round trip for invite-only sign-up (migration-invites/301_invites.sql)."""
+"""Real database round trip for invite-only sign-up (migration-invites/303_invites.sql)."""
 
 import os
 from uuid import uuid4

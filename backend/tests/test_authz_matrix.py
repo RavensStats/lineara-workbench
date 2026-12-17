@@ -26,7 +26,7 @@ import mysql.connector
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app import corpus_download
+from backend.app import corpus_download, reading
 from backend.app.data_controller import user_data_controller
 from backend.app.auth import COOKIE_NAME, csrf_token, token_hash
 from backend.app.data_controller.user_data_controller import UserDataController
@@ -220,7 +220,7 @@ def reset_limits():
 
 
 @pytest.fixture
-def stage(monkeypatch, corpus_index):  # noqa: F811
+def stage(monkeypatch, tmp_path, corpus_index):  # noqa: F811
     sessions = {}
     for role, spec in ROLES.items():
         if spec is None:
@@ -243,6 +243,9 @@ def stage(monkeypatch, corpus_index):  # noqa: F811
 
     monkeypatch.setattr(mysql.connector, "connect", down)
     monkeypatch.setattr(corpus_download, "start", lambda: False)  # never download in a test
+    # No downloaded corpus, as in CI: with one on disk the reading routes found its tablets
+    # (200 where CI answers 404), so the table depended on the machine.
+    monkeypatch.setattr(reading.fetch, "CACHE_DIR", tmp_path / "no-corpus")
     # Public, auth-free and slow (the reader on a demo tablet; a 600k-round password hash):
     # stubbed so the table does not depend on the model files or the machine's speed.
     monkeypatch.setattr(tablet_demo_routes, "demo_png", lambda confidence: b"png")
