@@ -20,18 +20,9 @@ CREATE TABLE IF NOT EXISTS `user` (
   DEFAULT CHARSET=utf8mb4
   COLLATE=utf8mb4_unicode_ci;
 
--- Development account:
--- email: dev@ase3.com
--- password: dev
--- The plaintext password is NOT stored. It is an admin and a reviewer.
-INSERT IGNORE INTO `user` (email, username, password, is_admin, is_reviewer)
-VALUES (
-    'dev@ase3.com',
-    'dev',
-    'pbkdf2_sha256$600000$c131c210dfbcd7f1103c170d34f25f56$200b07591435d567598aecf533471cd64e06fefa58c8c1332b56822a8c740c6c',
-    TRUE,
-    TRUE
-);
+-- No account is created here. For development and tests, dev-seed.sql (mounted by
+-- docker-compose.yml only) adds the dev@ase3.com / dev admin; a production database must never
+-- load it (backend/app/preflight.py refuses to start while such an account exists).
 
 CREATE TABLE IF NOT EXISTS user_session (
     token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
@@ -424,4 +415,21 @@ CREATE TABLE IF NOT EXISTS invite (
     FOREIGN KEY (created_by) REFERENCES `user`(id) ON DELETE SET NULL,
     FOREIGN KEY (used_by) REFERENCES `user`(id) ON DELETE SET NULL,
     FOREIGN KEY (request_id) REFERENCES invite_request(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Admin-made one-time links to set a new password (migration-auth). Only the token's SHA-256 is
+-- stored; a link is replaced by the next one for the same account and expires after 24 hours.
+CREATE TABLE IF NOT EXISTS password_reset (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL,
+    created_by BIGINT UNSIGNED NULL,
+    created_at DATETIME(6) NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    used_at DATETIME(6) NULL,
+    CONSTRAINT uq_password_reset_token UNIQUE (token_hash),
+    CONSTRAINT ck_password_reset_expiry CHECK (expires_at > created_at),
+    INDEX ix_password_reset_user (user_id, used_at),
+    FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES `user`(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -56,7 +56,7 @@ def test_invalid_password_hash_is_rejected(stored):
 
 
 def test_development_seed_password():
-    sql = (Path(__file__).parents[1] / "app/database/init.sql").read_text()
+    sql = (Path(__file__).parents[1] / "app/database/dev-seed.sql").read_text()
     stored = re.search(r"'(pbkdf2_sha256\$[^']+)'", sql).group(1)
     assert verify_password("dev", stored)
     assert not verify_password("incorrect", stored)
@@ -103,7 +103,7 @@ def test_registration_stores_hash_and_returns_public_user(client, connection, us
 ])
 def test_duplicate_user_rolls_back_and_returns_conflict(client, connection, message, field):
     connection.cursor.return_value.execute.side_effect = IntegrityError(msg=message, errno=ER_DUP_ENTRY)
-    response = client.post("/users/register", json={"email": "dev@ase3.com", "username": "dev", "password": "dev-password"})
+    response = client.post("/users/register", json={"email": "dev@ase3.com", "username": "ada", "password": "dev-password"})
     assert response.status_code == 409
     assert response.json() == {"detail": {"code": "duplicate_user", "field": field}}
     connection.rollback.assert_called_once()
@@ -142,7 +142,8 @@ def test_login_returns_public_user(client, connection, monkeypatch):
     assert "WHERE email = %s" in sql
     assert parameters == ("dev@ase3.com",)
     assert "HttpOnly" in response.headers["set-cookie"]
-    assert connection.close.call_count == 2
+    # The account's id (for the login limits), the account, and the new session.
+    assert connection.close.call_count == 3
 
 
 @pytest.mark.parametrize("exists", [True, False])
@@ -192,7 +193,7 @@ def test_lookup_parameterizes_untrusted_input(connection):
 
 
 def test_routes_support_controller_injection(monkeypatch):
-    monkeypatch.setenv("SIGN_REVIEWERS", "dev")
+    monkeypatch.setenv("SIGN_REVIEWERS", "dev@ase3.com")
     controller = MagicMock()
     controller.authenticate.return_value = User(id=7, email="dev@ase3.com", username="dev", password="private-hash")
     app.dependency_overrides[get_user_data_controller] = lambda: controller
@@ -215,7 +216,7 @@ def test_login_reports_the_roles_stored_on_the_account(client, connection, monke
     assert (body["admin"], body["reviewer"]) == (True, True)
     # The roles are flags beside the user, never fields of the public user object.
     assert body["user"] == {"id": 1, "email": "dev@ase3.com", "username": "dev"}
-    sql = connection.cursor.return_value.execute.call_args_list[0].args[0]
+    sql = connection.cursor.return_value.execute.call_args_list[1].args[0]  # [0]: the id
     assert "is_admin" in sql and "is_reviewer" in sql
 
 
@@ -319,7 +320,7 @@ def test_login_prefers_email_when_both_identifiers_are_given(client, connection)
 
 def test_registration_accepts_maximum_lengths(client, connection):
     connection.cursor.return_value.lastrowid = 5
-    username, password = "u" * 255, "p" * 1024
+    username, password = "u" * 64, "p" * 1024
     response = client.post("/users/register", json={"email": "dev@ase3.com", "username": username, "password": password})
     assert response.status_code == 201
     assert response.json()["username"] == username
