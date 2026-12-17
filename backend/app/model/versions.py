@@ -63,7 +63,8 @@ class TabletComparison(BaseModel):
 
 class MergeSource(BaseModel):
     key: str = Field(pattern=r"^(scholar|model|copy:[1-9][0-9]{0,19})$")
-    version: int | None = Field(default=None, ge=0)  # a copy's version as the merge page saw it
+    # A copy's version as the merge page saw it: required for a copy (422 without), unused otherwise.
+    version: int | None = Field(default=None, ge=0)
 
 
 class MergeRequest(BaseModel):

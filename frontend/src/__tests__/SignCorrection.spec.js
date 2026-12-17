@@ -31,6 +31,16 @@ function render(
   return fetch
 }
 
+// From now on the server answers every request but the session with `response`.
+const answer = (fetch, response) =>
+  fetch.mockImplementation((url) =>
+    Promise.resolve(
+      url === '/api/users/me'
+        ? { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }
+        : response,
+    ),
+  )
+
 const posted = (fetch) => {
   const [url, options] = fetch.mock.calls.find(([url]) => url !== '/api/users/me')
   return { url, options, body: JSON.parse(options.body) }
@@ -69,6 +79,40 @@ describe('Sign correction', () => {
     expect(wrapper.get('[data-testid="correction-saved"]').text()).toContain(
       'A reviewer will check it',
     )
+  })
+
+  it('withdraws a correction that waits for a reviewer', async () => {
+    const fetch = render()
+    await wrapper.get('#proposed-sign').setValue('ab81')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    answer(fetch, { ok: true, status: 204, json: async () => null })
+    await wrapper.get('[data-testid="correction-withdraw"]').trigger('click')
+    await flushPromises()
+    const [url, options] = fetch.mock.calls.findLast(([called]) => called !== '/api/users/me')
+    expect([url, options.method, options.headers['X-CSRF-Token']]).toEqual([
+      '/api/corrections/1',
+      'DELETE',
+      'csrf',
+    ])
+    expect(wrapper.find('[data-testid="correction-saved"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="correction-withdrawn"]').text()).toContain('withdrawn')
+  })
+
+  it('says why a reviewed correction cannot be withdrawn', async () => {
+    const fetch = render()
+    await wrapper.get('#proposed-sign').setValue('ab81')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    answer(fetch, {
+      ok: false,
+      status: 409,
+      json: async () => ({ detail: 'This correction was already reviewed.' }),
+    })
+    await wrapper.get('[data-testid="correction-withdraw"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="correction-saved"]').exists()).toBe(true)
+    expect(wrapper.get('[role="alert"]').text()).toBe('This correction was already reviewed.')
   })
 
   it('flags an uncertain sign without proposing a label', async () => {

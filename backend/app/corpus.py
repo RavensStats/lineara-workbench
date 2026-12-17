@@ -125,7 +125,10 @@ def model_signs(slug: str, path: Path) -> list[DetectedSign]:
 
 
 def _read_tablet(slug: str, path: Path) -> list[DetectedSign]:
-    read = tablet_demo.predictions_for(tablet_demo.read_image(path), tablet=slug)
+    try:
+        read = tablet_demo.predictions_for(tablet_demo.read_image(path), tablet=slug)
+    except tablet_demo.ReaderBusy as error:  # an upload is being read
+        raise ReaderBusy(str(error)) from error
     if not read["trained"]:
         raise ReaderMissing(
             "The Linear A sign reader is not installed (python scripts/fetch_models.py)."

@@ -6,6 +6,7 @@ from backend.app.data_controller.activity_data_controller import ActivityDataCon
 from backend.app.main import app
 from backend.app.routes.activity_routes import get_activity_data_controller
 from backend.tests.test_box_sets import login, sql_controller
+from backend.tests.test_corpus_tablets import corpus_index, tracing  # noqa: F401  (fixtures)
 
 
 class FakeActivity:
@@ -23,7 +24,7 @@ class FakeActivity:
         self.seen.append((user_id, key))
 
 
-def test_bubbles_count_activity_and_opening_a_glyph_clears_it(monkeypatch):
+def test_bubbles_count_activity_and_opening_a_glyph_clears_it(monkeypatch, corpus_index):
     fake = FakeActivity()
     app.dependency_overrides[get_activity_data_controller] = lambda: fake
     try:
@@ -43,6 +44,10 @@ def test_bubbles_count_activity_and_opening_a_glyph_clears_it(monkeypatch):
                 user.post("/glyphs/seen", json={"tablet": "HT-1", "position": -1}).status_code
                 == 422
             )
+            # Only real glyphs are marked: one row per glyph at most, not one per made-up key.
+            for unknown in ({"tablet": "HT-1", "position": 9}, {"tablet": "XX-9", "position": 1}):
+                answer = user.post("/glyphs/seen", json=unknown)
+                assert (answer.status_code, answer.json()["detail"]) == (404, "Unknown glyph.")
             user.headers.pop("X-CSRF-Token")
             assert (
                 user.post("/glyphs/seen", json={"tablet": "HT-1", "position": 4}).status_code == 403
@@ -65,7 +70,9 @@ def test_sql_counts_others_activity_since_last_seen(monkeypatch):
         "box_comment",
         "box_change",
         "source_kind = 'scholar'",
-        "a.author_id <> %s",
+        "NOT (a.author_id <=> %s)",  # a deleted account's activity still counts
+        "NOT (c.author_id <=> %s)",
+        "NOT (ch.author_id <=> %s)",
         "glyph_seen",
         "INTERVAL 14 DAY",
         "s.everyone <> 'none'",

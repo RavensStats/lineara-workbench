@@ -23,6 +23,10 @@ class InviteRequestAnswer(BaseModel):
     message: str
 
 
+class InviteToken(BaseModel):
+    token: str = Field(min_length=1, max_length=100, repr=False)
+
+
 class InviteCheck(BaseModel):
     email: EmailStr
 

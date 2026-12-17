@@ -35,6 +35,15 @@
   "shared_view": 204,
   "user": 403
  },
+ "DELETE /corrections/{correction_id}": {
+  "admin": 503,
+  "anonymous": 401,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
+ },
  "DELETE /glyphs/annotations/{annotation_id}": {
   "admin": 503,
   "anonymous": 401,
@@ -412,15 +421,6 @@
   "shared_edit": 200,
   "shared_view": 200,
   "user": 200
- },
- "GET /invites/{token}": {
-  "admin": 503,
-  "anonymous": 503,
-  "owner": 503,
-  "reviewer": 503,
-  "shared_edit": 503,
-  "shared_view": 503,
-  "user": 503
  },
  "GET /notifications": {
   "admin": 200,
@@ -871,6 +871,15 @@
   "shared_edit": 422,
   "shared_view": 422,
   "user": 422
+ },
+ "POST /invites/check": {
+  "admin": 503,
+  "anonymous": 503,
+  "owner": 503,
+  "reviewer": 503,
+  "shared_edit": 503,
+  "shared_view": 503,
+  "user": 503
  },
  "POST /invites/requests": {
   "admin": 404,

@@ -23,6 +23,11 @@ class Released(Conflict):
     """The edition has releases, so it cannot be deleted or made private."""
 
 
+class OwnerOnlyManage(Exception):
+    """Only the owner grants, changes or removes the manage level (or the actor no longer
+    manages the copy)."""
+
+
 class StaleVersion(Exception):
     """The copy was saved by someone else since the editor loaded it."""
 
@@ -53,12 +58,13 @@ class BoxSetDataController(DataController):
 
     def find_for_tablet(self, owner_id: int, slug: str) -> int | None:
         """The owner's most recently changed copy of a corpus tablet (they may have several)."""
-        rows = self._rows(
-            "SELECT id FROM box_set WHERE owner_id = %s AND tablet_slug = %s "
-            "ORDER BY updated_at DESC, id DESC LIMIT 1",
-            (owner_id, slug),
-        )
+        rows = self._rows(self.LATEST_FOR_TABLET, (owner_id, slug))
         return rows[0]["id"] if rows else None
+
+    LATEST_FOR_TABLET = (
+        "SELECT id FROM box_set WHERE owner_id = %s AND tablet_slug = %s "
+        "ORDER BY updated_at DESC, id DESC LIMIT 1"
+    )
 
     def create_from_tablet(
         self,
@@ -74,10 +80,27 @@ class BoxSetDataController(DataController):
     ) -> tuple[int, bool]:
         """The owner's latest copy of a corpus tablet, or a new one (always when `new`) made from the
         given boxes (model's or scholars'). Each sign is {"id", "box": {...}, "sign", "confidence",
-        "candidates"}; its id is kept as the box's source."""
-        if not new and (existing := self.find_for_tablet(owner_id, slug)) is not None:
-            return existing, False
-        return self._insert(owner_id, None, slug, start, width, height, signs, title=title), True
+        "candidates"}; its id is kept as the box's source.
+
+        Without `new`, the look-up and the insert run in one transaction under a lock on the
+        owner's row, so two tabs (or a double click) asking at once get the same copy."""
+        if new:
+            return self._insert(owner_id, None, slug, start, width, height, signs, title=title), True
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute("SELECT id FROM `user` WHERE id = %s FOR UPDATE", (owner_id,))
+                cursor.fetchall()
+                cursor.execute(self.LATEST_FOR_TABLET, (owner_id, slug))
+                rows = cursor.fetchall()
+                if rows:
+                    return rows[0]["id"], False
+                set_id = self._insert_rows(
+                    cursor, owner_id, None, slug, start, width, height, signs, title=title
+                )
+            finally:
+                cursor.close()
+        return set_id, True
 
     def versions_for_tablet(self, user_id: int, slug: str) -> list[dict]:
         """The copies of a tablet the user can open: their own, and others' shared with them or with
@@ -144,43 +167,61 @@ class BoxSetDataController(DataController):
         *,
         title: str | None = None,
     ) -> int:
-        """A new copy and its starting boxes, in one transaction. `start` is also each box's origin,
-        and each box records the sign it started as (its id among the model's or scholars' signs)."""
-        stamp = _now()
+        """A new copy and its starting boxes, in one transaction."""
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
-                cursor.execute(
-                    "INSERT INTO box_set (owner_id, analysis_id, tablet_slug, title, start, version, width, height, "
-                    "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, 0, %s, %s, %s, %s)",
-                    (owner_id, analysis_id, slug, title, start, width, height, stamp, stamp),
+                return self._insert_rows(
+                    cursor, owner_id, analysis_id, slug, start, width, height, signs, title=title
                 )
-                set_id = cursor.lastrowid
-                # A scholar's box carries no model confidence.
-                boxes = [
-                    (
-                        set_id,
-                        *(sign["box"][name] for name in GEOMETRY),
-                        sign.get("sign"),
-                        start,
-                        *(sign["box"][name] for name in GEOMETRY),
-                        sign.get("sign"),
-                        sign.get("confidence") if start == "model" else None,
-                        json.dumps(sign.get("candidates") or []),
-                        start,
-                        sign.get("id"),
-                    )
-                    for sign in signs
-                ]
-                if boxes:
-                    cursor.executemany(
-                        "INSERT INTO box (set_id, x, y, w, h, sign, origin, original_x, original_y, original_w, "
-                        "original_h, model_sign, model_confidence, candidates, source_kind, source_box_id) "
-                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                        boxes,
-                    )
             finally:
                 cursor.close()
+
+    @staticmethod
+    def _insert_rows(
+        cursor,
+        owner_id: int,
+        analysis_id: int | None,
+        slug: str | None,
+        start: str,
+        width: int,
+        height: int,
+        signs: list[dict],
+        *,
+        title: str | None = None,
+    ) -> int:
+        """Insert a new copy and its starting boxes on `cursor`. `start` is also each box's origin,
+        and each box records the sign it started as (its id among the model's or scholars' signs)."""
+        stamp = _now()
+        cursor.execute(
+            "INSERT INTO box_set (owner_id, analysis_id, tablet_slug, title, start, version, width, height, "
+            "created_at, updated_at) VALUES (%s, %s, %s, %s, %s, 0, %s, %s, %s, %s)",
+            (owner_id, analysis_id, slug, title, start, width, height, stamp, stamp),
+        )
+        set_id = cursor.lastrowid
+        # A scholar's box carries no model confidence.
+        boxes = [
+            (
+                set_id,
+                *(sign["box"][name] for name in GEOMETRY),
+                sign.get("sign"),
+                start,
+                *(sign["box"][name] for name in GEOMETRY),
+                sign.get("sign"),
+                sign.get("confidence") if start == "model" else None,
+                json.dumps(sign.get("candidates") or []),
+                start,
+                sign.get("id"),
+            )
+            for sign in signs
+        ]
+        if boxes:
+            cursor.executemany(
+                "INSERT INTO box (set_id, x, y, w, h, sign, origin, original_x, original_y, original_w, "
+                "original_h, model_sign, model_confidence, candidates, source_kind, source_box_id) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                boxes,
+            )
         return set_id
 
     def create_edition(
@@ -192,14 +233,30 @@ class BoxSetDataController(DataController):
         height: int,
         boxes: list[dict],
         merged_from: list[dict],
+        source_versions: dict[int, int] | None = None,
     ) -> int:
         """A new edition of a tablet merged from several versions (workbench, story D), in one
         transaction. Each box is {"box", "sign", "origin", "source_kind", "source_set_id",
-        "source_box_id", "source_version", "source_author_id"}; it starts unchanged."""
+        "source_box_id", "source_version", "source_author_id"}; it starts unchanged.
+
+        `source_versions` ({copy id: version}) are the versions the merge was worked out from.
+        They are checked again in the transaction, with the copies' rows share-locked until it
+        commits, so no source can be saved between the check and the insert: StaleVersion if one
+        changed (or was deleted) since."""
         stamp = _now()
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
+                if source_versions:
+                    ids = sorted(source_versions)
+                    cursor.execute(
+                        "SELECT id, version FROM box_set WHERE id IN ("
+                        + ", ".join(["%s"] * len(ids))
+                        + ") ORDER BY id FOR SHARE",
+                        tuple(ids),
+                    )
+                    if dict(cursor.fetchall()) != source_versions:
+                        raise StaleVersion()
                 cursor.execute(
                     "INSERT INTO box_set (owner_id, analysis_id, tablet_slug, title, kind, merged_from, start, version, "
                     "width, height, created_at, updated_at) VALUES (%s, NULL, %s, %s, 'edition', %s, 'scholar', 0, "
@@ -237,39 +294,53 @@ class BoxSetDataController(DataController):
                 cursor.close()
         return set_id
 
+    CONTRIBUTORS = (
+        "SELECT DISTINCT u.username FROM `user` u WHERE u.id IN ("
+        "SELECT b.source_author_id FROM box b WHERE b.set_id = %s AND b.source_author_id IS NOT NULL "
+        "UNION SELECT c.author_id FROM box_change c WHERE c.set_id = %s) ORDER BY u.username"
+    )
+
     def contributors(self, set_id: int) -> list[str]:
         """Usernames credited for a copy: the authors of the boxes merged into it, and everyone
         who saved a change to it, in alphabetical order."""
-        rows = self._rows(
-            "SELECT DISTINCT u.username FROM `user` u WHERE u.id IN ("
-            "SELECT b.source_author_id FROM box b WHERE b.set_id = %s AND b.source_author_id IS NOT NULL "
-            "UNION SELECT c.author_id FROM box_change c WHERE c.set_id = %s) ORDER BY u.username",
-            (set_id, set_id),
-        )
+        rows = self._rows(self.CONTRIBUTORS, (set_id, set_id))
         return [row["username"] for row in rows]
 
     def load(self, set_id: int) -> dict | None:
-        """The copy with its owner, source and every box (deleted ones too, for undo); None if missing."""
-        sets = self._rows(
-            "SELECT s.id, s.owner_id, u.username AS owner, s.analysis_id, s.tablet_slug, s.title, s.kind, "
-            "s.merged_from, s.start, "
-            "s.version, s.everyone, "
-            "s.width, s.height, s.created_at, s.updated_at, a.filename FROM box_set s "
-            "JOIN `user` u ON u.id = s.owner_id LEFT JOIN analysis a ON a.id = s.analysis_id WHERE s.id = %s",
-            (set_id,),
-        )
-        if not sets:
-            return None
-        found = sets[0]
-        found["boxes"] = self._rows(
-            "SELECT "
-            + ", ".join(f"b.{column.strip()}" for column in BOX_COLUMNS.split(","))
-            + ", su.username AS source_author FROM box b LEFT JOIN `user` su ON su.id = b.source_author_id "
-            "WHERE b.set_id = %s ORDER BY b.id",
-            (set_id,),
-        )
-        found["contributors"] = self.contributors(set_id)
-        return found
+        """The copy with its owner, source and every box (deleted ones too, for undo); None if missing.
+
+        The copy, its boxes and its contributors are read in one read-only transaction with a
+        consistent snapshot, so the version always belongs to the boxes returned with it, even
+        when a save commits between the reads (a merge records that version per kept box)."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY")
+                cursor.execute(
+                    "SELECT s.id, s.owner_id, u.username AS owner, s.analysis_id, s.tablet_slug, s.title, "
+                    "s.kind, s.merged_from, s.start, s.version, s.everyone, "
+                    "s.width, s.height, s.created_at, s.updated_at, a.filename FROM box_set s "
+                    "JOIN `user` u ON u.id = s.owner_id LEFT JOIN analysis a ON a.id = s.analysis_id "
+                    "WHERE s.id = %s",
+                    (set_id,),
+                )
+                sets = cursor.fetchall()
+                if not sets:
+                    return None
+                found = sets[0]
+                cursor.execute(
+                    "SELECT "
+                    + ", ".join(f"b.{column.strip()}" for column in BOX_COLUMNS.split(","))
+                    + ", su.username AS source_author FROM box b "
+                    "LEFT JOIN `user` su ON su.id = b.source_author_id WHERE b.set_id = %s ORDER BY b.id",
+                    (set_id,),
+                )
+                found["boxes"] = cursor.fetchall()
+                cursor.execute(self.CONTRIBUTORS, (set_id, set_id))
+                found["contributors"] = [row["username"] for row in cursor.fetchall()]
+                return found
+            finally:
+                cursor.close()
 
     # Sharing (#84). The rules are in backend/app/sharing.py.
 
@@ -288,27 +359,70 @@ class BoxSetDataController(DataController):
             (set_id,),
         )
 
-    def set_share(self, set_id: int, user_id: int, permission: str, granted_by: int) -> bool:
-        """Share the copy with a user, or change their level. False when there is no such user."""
-        try:
-            self._rows(
-                "INSERT INTO box_set_share (set_id, user_id, permission, granted_by, created_at) VALUES (%s, %s, %s, %s, %s) "
-                "ON DUPLICATE KEY UPDATE permission = VALUES(permission), granted_by = VALUES(granted_by)",
-                (set_id, user_id, permission, granted_by, _now()),
-                fetch=False,
-            )
-        except IntegrityError as error:
-            if error.errno == ER_NO_REFERENCED_ROW_2:
-                return False
-            raise
-        return True
+    def set_share(
+        self, set_id: int, user_id: int, permission: str, granted_by: int, *, by_owner: bool
+    ) -> str | None:
+        """Share the copy with a user, or change their level. Returns "added", "changed" or
+        "same" (already at that level: nothing is written, so nobody is notified again), or None
+        when there is no such user. Raises OwnerOnlyManage when someone other than the owner would
+        grant `manage`, change a manager's level, or no longer manages the copy themselves.
 
-    def remove_share(self, set_id: int, user_id: int) -> None:
-        self._rows(
-            "DELETE FROM box_set_share WHERE set_id = %s AND user_id = %s",
-            (set_id, user_id),
-            fetch=False,
+        The copy's row is locked first (as set_everyone and create_release do), so the check of
+        the current share and the write cannot be split by an owner changing the same share."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                current = self._lock_shares(cursor, set_id, user_id, granted_by, by_owner)
+                if not by_owner and "manage" in (permission, current):
+                    raise OwnerOnlyManage()
+                if current == permission:
+                    return "same"
+                try:
+                    cursor.execute(
+                        "INSERT INTO box_set_share (set_id, user_id, permission, granted_by, created_at) "
+                        "VALUES (%s, %s, %s, %s, %s) "
+                        "ON DUPLICATE KEY UPDATE permission = VALUES(permission), granted_by = VALUES(granted_by)",
+                        (set_id, user_id, permission, granted_by, _now()),
+                    )
+                except IntegrityError as error:
+                    if error.errno == ER_NO_REFERENCED_ROW_2:
+                        return None
+                    raise
+                return "added" if current is None else "changed"
+            finally:
+                cursor.close()
+
+    def remove_share(self, set_id: int, user_id: int, removed_by: int, *, by_owner: bool) -> None:
+        """Remove a user's share (nothing to remove is fine). Raises OwnerOnlyManage when someone
+        other than the owner removes a manager, or no longer manages the copy. Anyone may remove
+        their own share."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                current = self._lock_shares(cursor, set_id, user_id, removed_by, by_owner)
+                if not by_owner and removed_by != user_id and current == "manage":
+                    raise OwnerOnlyManage()
+                cursor.execute(
+                    "DELETE FROM box_set_share WHERE set_id = %s AND user_id = %s",
+                    (set_id, user_id),
+                )
+            finally:
+                cursor.close()
+
+    @staticmethod
+    def _lock_shares(cursor, set_id: int, user_id: int, actor: int, by_owner: bool) -> str | None:
+        """Lock the copy's row, check that a non-owner `actor` still manages it, and return the
+        user's current share (or None)."""
+        cursor.execute("SELECT id FROM box_set WHERE id = %s FOR UPDATE", (set_id,))
+        cursor.fetchone()
+        cursor.execute(
+            "SELECT user_id, permission FROM box_set_share WHERE set_id = %s AND user_id IN (%s, %s)",
+            (set_id, user_id, actor),
         )
+        levels = {row["user_id"]: row["permission"] for row in cursor.fetchall()}
+        if not by_owner and actor != user_id and levels.get(actor) != "manage":
+            raise OwnerOnlyManage()
+        return levels.get(user_id)
 
     def set_everyone(self, set_id: int, level: str) -> None:
         """Raises Released when `level` is none and the copy is an edition with releases: a

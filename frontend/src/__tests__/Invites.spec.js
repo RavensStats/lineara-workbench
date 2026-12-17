@@ -146,11 +146,14 @@ describe('Registering with an invite', () => {
   it('checks the link first, then fills in its email and sends the invite', async () => {
     setSiteConfig({ registration_mode: 'invite' })
     const fetch = stubServer({
-      [`GET /api/invites/${TOKEN}`]: () => json({ email: 'ada@example.org' }),
+      'POST /api/invites/check': () => json({ email: 'ada@example.org' }),
       'POST /api/users/register': () =>
         json({ id: 2, email: 'ada@example.org', username: 'ada' }, 201),
     })
     const router = await render(`/register?invite=${TOKEN}`)
+    // The token is checked in the request body, never in an API URL.
+    expect(body(fetch, '/api/invites/check')).toEqual({ token: TOKEN })
+    expect(fetch.mock.calls.some(([url]) => url.includes(TOKEN))).toBe(false)
     const email = wrapper.get('input[name="email"]')
     expect(email.element.value).toBe('ada@example.org')
     expect(email.attributes('readonly')).toBeDefined()
@@ -181,7 +184,7 @@ describe('Registering with an invite', () => {
 
   it('explains an invalid link and offers to request an invite', async () => {
     setSiteConfig({ registration_mode: 'invite' })
-    stubServer({ [`GET /api/invites/${TOKEN}`]: () => json({ detail: 'Not valid' }, 404) })
+    stubServer({ 'POST /api/invites/check': () => json({ detail: 'Not valid' }, 404) })
     await render(`/register?invite=${TOKEN}`)
     expect(wrapper.find('input[name="password"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="invite-invalid"]').text()).toContain(
@@ -202,7 +205,7 @@ describe('Registering with an invite', () => {
   it('shows the server reason when a registration is refused', async () => {
     setSiteConfig({ registration_mode: 'invite' })
     stubServer({
-      [`GET /api/invites/${TOKEN}`]: () => json({ email: 'ada@example.org' }),
+      'POST /api/invites/check': () => json({ email: 'ada@example.org' }),
       'POST /api/users/register': () =>
         json({ detail: 'This invite link is not valid. It may have been used.' }, 403),
     })

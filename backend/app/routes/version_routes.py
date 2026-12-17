@@ -15,6 +15,7 @@ from backend.app import box_matching, corpus, glyph_index
 from backend.app.auth import COOKIE_NAME, AuthenticatedWrite, CurrentUser, current_user
 from backend.app.box_edits import marks_of
 from backend.app.data_controller.analysis_data_controller import describe_sign
+from backend.app.data_controller.box_set_data_controller import StaleVersion
 from backend.app.model.analysis import ApiError
 from backend.app.model.box_set import BoxSet
 from backend.app.model.user import UserPublic
@@ -231,6 +232,10 @@ def merge_versions(
         raise HTTPException(
             404, f"This tablet's drawing is not on this server. {corpus.DOWNLOAD_HINT}"
         )
+    if any(source.key.startswith("copy:") and source.version is None for source in request.sources):
+        raise HTTPException(
+            422, "Give the version of each copy, as the merge page saw it (its `version`)."
+        )
     found = [_version(key, request.tablet, index, user, controller) for key in keys]
     for source, (version, _boxes_, _owner) in zip(request.sources, found):
         if source.version is not None and version.version != source.version:
@@ -281,10 +286,19 @@ def merge_versions(
         for version, _boxes_, _owner in found
     ]
     width, height = corpus.image_size(path)
+    copies = {
+        int(version.key[5:]): version.version
+        for version, _boxes_, _owner in found
+        if version.key.startswith("copy:")
+    }
     try:
         set_id = controller.create_edition(
-            user.id, request.tablet, request.title, width, height, boxes, merged_from
+            user.id, request.tablet, request.title, width, height, boxes, merged_from, copies
         )
+    except StaleVersion as error:
+        raise HTTPException(
+            409, "The versions changed since you opened the merge. Reload to see the changes."
+        ) from error
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
     # The owners of the copies whose boxes were kept (the scholars and the model are no one to tell).

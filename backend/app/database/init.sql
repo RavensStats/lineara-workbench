@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS `user` (
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,     -- manages roles on the admin page
     is_reviewer BOOLEAN NOT NULL DEFAULT FALSE,  -- reviews sign corrections (SIGN_REVIEWERS also grants it)
     can_vote BOOLEAN NOT NULL DEFAULT TRUE,  -- votes on editions; an admin may remove it (workbench)
-    created_at DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6),  -- new accounts wait a day before voting
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),  -- new accounts wait a day before voting
     PRIMARY KEY (id),
     CONSTRAINT uq_user_email UNIQUE (email),
     CONSTRAINT uq_user_username UNIQUE (username)
@@ -201,7 +201,9 @@ CREATE TABLE IF NOT EXISTS sign_correction (
     INDEX ix_correction_analysis_sign (analysis_id, sign_id),
     FOREIGN KEY (analysis_id) REFERENCES analysis(id) ON DELETE CASCADE,
     FOREIGN KEY (author_id) REFERENCES `user`(id) ON DELETE CASCADE,
-    FOREIGN KEY (reviewer_id) REFERENCES `user`(id) ON DELETE SET NULL
+    FOREIGN KEY (reviewer_id) REFERENCES `user`(id) ON DELETE SET NULL,
+    -- Decided exactly when reviewed (migration-integrity/302).
+    CONSTRAINT chk_correction_reviewed CHECK ((status = 'pending') = (reviewed_at IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS analysis_comment (

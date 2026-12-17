@@ -11,7 +11,11 @@ from mysql.connector import Error as DatabaseError
 from pydantic import BaseModel, Field
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser
-from backend.app.data_controller.box_set_data_controller import BoxSetDataController, Released
+from backend.app.data_controller.box_set_data_controller import (
+    BoxSetDataController,
+    OwnerOnlyManage,
+    Released,
+)
 from backend.app.data_controller.user_data_controller import UserDataController
 from backend.app.model.analysis import ApiError
 from backend.app.notifications import copy_name, notify
@@ -119,26 +123,30 @@ def share(
     if user_id == user.id:
         raise HTTPException(409, "You cannot change your own access.")
     try:
-        if record["permission"] != "owner" and "manage" in (
-            request.permission,
-            controller.share_of(set_id, user_id),
-        ):
-            raise HTTPException(403, OWNER_ONLY_MANAGE)
-        if not controller.set_share(set_id, user_id, request.permission, user.id):
-            raise HTTPException(404, "User not found.")
+        outcome = controller.set_share(
+            set_id, user_id, request.permission, user.id, by_owner=record["permission"] == "owner"
+        )
+    except OwnerOnlyManage as error:
+        raise HTTPException(403, OWNER_ONLY_MANAGE) from error
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
-    can = {"view": "view it", "comment": "comment on it", "edit": "edit it", "manage": "manage it"}[
-        request.permission
-    ]
-    notify(
-        [user_id],
-        "share",
-        user.id,
-        f"{user.username} shared {copy_name(record)} with you: you can {can}.",
-        f"/box-sets/{set_id}",
-        record.get("tablet_slug"),
-    )
+    if outcome is None:
+        raise HTTPException(404, "User not found.")
+    if outcome != "same":  # sharing again at the same level tells nobody anything new
+        can = {
+            "view": "view it",
+            "comment": "comment on it",
+            "edit": "edit it",
+            "manage": "manage it",
+        }[request.permission]
+        notify(
+            [user_id],
+            "share",
+            user.id,
+            f"{user.username} shared {copy_name(record)} with you: you can {can}.",
+            f"/box-sets/{set_id}",
+            record.get("tablet_slug"),
+        )
     return _sharing(controller, set_id, record.get("everyone") or "none")
 
 
@@ -156,13 +164,9 @@ def unshare(
     is not an error (204), so the request can be repeated safely."""
     record = access(controller, set_id, user, "view" if user_id == user.id else "manage")
     try:
-        if (
-            user_id != user.id
-            and record["permission"] != "owner"
-            and controller.share_of(set_id, user_id) == "manage"
-        ):
-            raise HTTPException(403, OWNER_ONLY_MANAGE)
-        controller.remove_share(set_id, user_id)
+        controller.remove_share(set_id, user_id, user.id, by_owner=record["permission"] == "owner")
+    except OwnerOnlyManage as error:
+        raise HTTPException(403, OWNER_ONLY_MANAGE) from error
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)

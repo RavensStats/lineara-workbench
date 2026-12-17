@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from mysql.connector import Error as DatabaseError
 
 from backend.app import invites
@@ -13,6 +13,7 @@ from backend.app.model.invite import (
     InviteCheck,
     InviteRequestAnswer,
     InviteRequestCreate,
+    InviteToken,
     SiteConfig,
 )
 from backend.app.rate_limit import (
@@ -75,19 +76,19 @@ def request_invite(
     return InviteRequestAnswer(message=RECEIVED)
 
 
-@router.get(
-    "/invites/{token}",
+@router.post(
+    "/invites/check",
     response_model=InviteCheck,
-    responses={code: {"model": ApiError} for code in (404, 429, 503)},
+    dependencies=[Depends(require_ajax)],
+    responses={code: {"model": ApiError} for code in (403, 404, 429, 503)},
 )
-def check_invite(
-    token: Annotated[str, Path(min_length=1, max_length=100)], request: Request, controller: Invites
-) -> InviteCheck:
-    """The email an invite link is for, while it can still be used. At most 10 checks a minute per
-    client address (429). Every invalid link gets the same 404."""
+def check_invite(payload: InviteToken, request: Request, controller: Invites) -> InviteCheck:
+    """The email an invite link is for, while it can still be used. The token is sent in the
+    body, not the URL, so it does not end up in access logs (as for password reset links). At
+    most 10 checks a minute per client address (429). Every invalid link gets the same 404."""
     INVITE_CHECKS.hit(client_key(request), "Too many requests. Try again later.")
     try:
-        email = controller.valid_email(invites.token_digest(token))
+        email = controller.valid_email(invites.token_digest(payload.token))
     except DatabaseError as error:
         raise HTTPException(503, "Invite storage is unavailable.") from error
     if email is None:

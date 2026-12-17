@@ -20,6 +20,7 @@ const NOTE = ref('')
 const PENDING = ref(false)
 const ERROR = ref('')
 const SAVED = ref(null)
+const WITHDRAWN = ref(false)
 const ROOT = ref(null)
 
 // The form opens below the tablet: bring it into view for the sign just clicked.
@@ -35,6 +36,7 @@ watch(
     NOTE.value = ''
     ERROR.value = ''
     SAVED.value = null
+    WITHDRAWN.value = false
     reveal()
   },
 )
@@ -86,6 +88,31 @@ async function submit(uncertain) {
     PENDING.value = false
   }
 }
+
+// Take back a correction while it waits for a reviewer (it is deleted); a reviewed one stays.
+async function withdraw() {
+  if (PENDING.value || !SAVED.value) return
+  PENDING.value = true
+  ERROR.value = ''
+  try {
+    const response = await sessionFetch(`/api/corrections/${SAVED.value.id}`, { method: 'DELETE' })
+    if (!response.ok) {
+      const body = await response.json().catch(() => null)
+      throw new Error(
+        typeof body?.detail === 'string' ? body.detail : 'The correction could not be withdrawn.',
+      )
+    }
+    SAVED.value = null
+    WITHDRAWN.value = true
+  } catch (error) {
+    ERROR.value =
+      error instanceof TypeError
+        ? "Couldn't reach the server. Check your connection and try again."
+        : error.message
+  } finally {
+    PENDING.value = false
+  }
+}
 </script>
 
 <template>
@@ -128,9 +155,23 @@ async function submit(uncertain) {
     >
       Thank you, your {{ SAVED.uncertain ? 'flag' : 'correction' }} was saved. A reviewer will check
       it before it is used to train the model.
+      <button
+        type="button"
+        class="ml-1 cursor-pointer underline disabled:opacity-60"
+        :disabled="PENDING"
+        data-testid="correction-withdraw"
+        @click="withdraw"
+      >
+        Withdraw it
+      </button>
+    </p>
+    <p v-if="SAVED && ERROR" role="alert" class="mt-2 text-conf-low">{{ ERROR }}</p>
+
+    <p v-else-if="WITHDRAWN" role="status" class="mt-6" data-testid="correction-withdrawn">
+      Your correction was withdrawn.
     </p>
 
-    <form v-else class="mt-6 flex flex-col gap-3" @submit.prevent="submit(false)">
+    <form v-if="!SAVED" class="mt-6 flex flex-col gap-3" @submit.prevent="submit(false)">
       <label for="proposed-sign" class="font-semibold">Correct sign</label>
       <div class="flex items-center gap-3">
         <input

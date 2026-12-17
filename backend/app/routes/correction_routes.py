@@ -6,7 +6,7 @@ reviewer role (set on the admin page) or are named in SIGN_REVIEWERS (comma-sepa
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from mysql.connector import Error as DatabaseError
 
 from backend.app.auth import AuthenticatedWrite, CurrentUser, is_reviewer
@@ -28,9 +28,12 @@ from backend.app.model.correction import (
     SignCorrection,
 )
 from backend.app.model.user import UserPublic
+from backend.app.rate_limit import RateLimit
 
 router = APIRouter(tags=["corrections"])
 Identifier = Annotated[int, Path(gt=0, le=2**64 - 1)]
+# Submissions per user per hour, so one account cannot flood the reviewers' queue.
+SUBMISSIONS = RateLimit(limit=60, seconds=60 * 60)
 
 
 def get_correction_data_controller() -> CorrectionDataController:
@@ -63,7 +66,7 @@ def sign_catalogue() -> list[CatalogueSign]:
     "/analysis/{analysis_id}/corrections",
     response_model=SignCorrection,
     status_code=status.HTTP_201_CREATED,
-    responses={code: {"model": ApiError} for code in (401, 403, 404, 503)},
+    responses={code: {"model": ApiError} for code in (401, 403, 404, 429, 503)},
 )
 def submit(
     analysis_id: Identifier,
@@ -71,6 +74,10 @@ def submit(
     user: AuthenticatedWrite,
     controller: CorrectionController,
 ) -> SignCorrection:
+    """Propose a correction of a sign of your own analysis. At most 60 an hour (429)."""
+    SUBMISSIONS.hit(
+        f"user:{user.id}", "You have sent a lot of corrections this hour. Please try again later."
+    )
     proposed = None
     if request.proposed_sign is not None:
         proposed = catalogue_sign(request.proposed_sign)
@@ -147,6 +154,28 @@ def review(
     if reviewed is None:
         raise HTTPException(404, "Correction not found.")
     return reviewed
+
+
+@router.delete(
+    "/corrections/{correction_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={code: {"model": ApiError} for code in (401, 403, 404, 409, 503)},
+)
+def withdraw(
+    correction_id: Identifier, user: AuthenticatedWrite, controller: CorrectionController
+) -> Response:
+    """Withdraw your own correction while it waits for a reviewer: it is deleted. Once it is
+    reviewed it cannot be withdrawn (409); a decision is final, and a new correction can be sent."""
+    try:
+        withdrawn = controller.withdraw(correction_id, user.id)
+    except ReviewConflict as error:
+        raise HTTPException(409, "This correction was already reviewed.") from error
+    except DatabaseError as error:
+        raise HTTPException(503, "Corrections are unavailable.") from error
+    if not withdrawn:
+        raise HTTPException(404, "Correction not found.")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

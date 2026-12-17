@@ -12,6 +12,7 @@ import json
 import os
 import sys
 from base64 import b64encode
+from contextlib import contextmanager
 from functools import lru_cache
 from math import ceil
 from pathlib import Path
@@ -40,6 +41,25 @@ INFERENCE_LOCK = Lock()
 # instead of ~0.7 s with 2. Set in each inference call, not once: the thread
 # count is per OS thread, and FastAPI runs routes in worker threads.
 INFERENCE_THREADS = int(os.getenv("INFERENCE_THREADS", "2"))
+# How long a reading waits for the one before it. A tablet takes ~20 s, so this lets a few
+# queue, while a burst is refused (ReaderBusy, 503) instead of holding worker threads forever.
+# Corpus tablets refuse at once and sketches wait 5 s (corpus.py, sketch_search.py).
+READER_WAIT_SECONDS = 60
+
+
+class ReaderBusy(RuntimeError):
+    """The reader stayed busy with other readings for READER_WAIT_SECONDS."""
+
+
+@contextmanager
+def _reader():
+    """Hold INFERENCE_LOCK, waiting at most READER_WAIT_SECONDS for it (else ReaderBusy)."""
+    if not INFERENCE_LOCK.acquire(timeout=READER_WAIT_SECONDS):
+        raise ReaderBusy("The reader is busy with other images. Please try again in a minute.")
+    try:
+        yield
+    finally:
+        INFERENCE_LOCK.release()
 
 
 @lru_cache(maxsize=2)
@@ -99,7 +119,7 @@ def read_image(source: Path | np.ndarray, confidence: float = 0.25):
     """
     weights, imgsz, _trained = active_weights()
     # YOLO's predictor is mutable: serialize calls sharing the cached model.
-    with INFERENCE_LOCK:
+    with _reader():
         torch.set_num_threads(INFERENCE_THREADS)
         model = _model(weights)
         return model.predict(
@@ -130,7 +150,7 @@ def name_signs(result) -> list[list[dict]] | None:
 
     boxes = [tuple(b) for b in result.boxes.xyxy.tolist()]
     catalogue = sign_catalogue(weights)
-    with INFERENCE_LOCK:
+    with _reader():
         torch.set_num_threads(INFERENCE_THREADS)
         extra = refinements(weights)
         options = {} if extra is None else {"tta": extra["tta"], "bank": extra["bank"], "comparer": extra["comparer"],

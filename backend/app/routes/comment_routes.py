@@ -44,9 +44,16 @@ class Comment(BaseModel):
     body: str
     created_at: str
     can_delete: bool  # yours, or you own or manage the copy
+    # The box was deleted from the copy: its thread is kept (and is live again if the delete is
+    # undone), but nobody can add to it meanwhile.
+    box_deleted: bool = False
 
 
-def _comment(row: dict, user_id: int, moderator: bool) -> Comment:
+def _deleted_boxes(record: dict) -> set[int]:
+    return {box["id"] for box in record.get("boxes") or () if box.get("deleted")}
+
+
+def _comment(row: dict, user_id: int, moderator: bool, deleted: set[int] = frozenset()) -> Comment:
     return Comment(
         id=row["id"],
         box_id=row["box_id"],
@@ -57,6 +64,7 @@ def _comment(row: dict, user_id: int, moderator: bool) -> Comment:
         .isoformat()
         .replace("+00:00", "Z"),
         can_delete=moderator or row["author_id"] == user_id,
+        box_deleted=row["box_id"] in deleted,
     )
 
 
@@ -74,8 +82,8 @@ def list_comments(
         rows = controller.comments(set_id, box_id, limit)
     except DatabaseError as error:
         raise HTTPException(503, UNAVAILABLE) from error
-    moderator = allows(record["permission"], "manage")
-    return [_comment(row, user.id, moderator) for row in rows]
+    moderator, deleted = allows(record["permission"], "manage"), _deleted_boxes(record)
+    return [_comment(row, user.id, moderator, deleted) for row in rows]
 
 
 @router.post(

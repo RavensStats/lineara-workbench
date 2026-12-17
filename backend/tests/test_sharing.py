@@ -297,11 +297,16 @@ def test_search_matches_the_start_of_usernames_literally(monkeypatch):
 
 def test_sharing_with_a_deleted_account_is_refused(monkeypatch):
     connection = MagicMock()
-    connection.cursor.return_value.execute.side_effect = IntegrityError(
-        errno=ER_NO_REFERENCED_ROW_2
-    )
+    cursor = connection.cursor.return_value
+    cursor.fetchall.return_value = []
+
+    def execute(sql, params=()):
+        if sql.startswith("INSERT"):
+            raise IntegrityError(errno=ER_NO_REFERENCED_ROW_2)
+
+    cursor.execute.side_effect = execute
     monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)
-    assert BoxSetDataController().set_share(1, 404, "view", 7) is False
+    assert BoxSetDataController().set_share(1, 404, "view", 7, by_owner=True) is None
 
 
 def test_storage_errors_are_503(fake, monkeypatch):

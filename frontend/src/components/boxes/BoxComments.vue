@@ -29,6 +29,9 @@ const MAX = 2000
 
 const UNSAVED = computed(() => props.boxId !== null && props.boxId < 0)
 const THREAD = computed(() => COMMENTS.value.filter((comment) => comment.box_id === props.boxId))
+// The box was deleted from the copy: its thread is kept (and opens again if the delete is
+// undone), but nobody can add to it meanwhile.
+const BOX_DELETED = computed(() => THREAD.value.some((comment) => comment.box_deleted))
 const COUNTS = computed(() =>
   COMMENTS.value.reduce((counts, comment) => {
     counts[comment.box_id ?? 'copy'] = (counts[comment.box_id ?? 'copy'] ?? 0) + 1
@@ -140,7 +143,11 @@ watch(() => props.setId, load, { immediate: true })
           <p class="whitespace-pre-wrap break-words">{{ comment.body }}</p>
         </li>
       </ol>
-      <form v-if="canComment" class="mt-3" @submit.prevent="post">
+      <p v-if="BOX_DELETED" class="mt-2 text-sm text-ink/80" data-testid="comments-box-deleted">
+        This box was deleted. Its comments are kept, and you can reply again if the delete is
+        undone.
+      </p>
+      <form v-else-if="canComment" class="mt-3" @submit.prevent="post">
         <label class="sr-only" for="comment-body">Your comment</label>
         <textarea
           id="comment-body"

@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, UploadFile, status
 from fastapi.responses import FileResponse
 
+from backend.app import tablet_demo
 from backend.app.data_controller.analysis_data_controller import AnalysisDataController, ImageTooLargeError
 from backend.app.model.analysis import SavedAnalysisResult, ApiError
 from backend.app.auth import AuthenticatedWrite, CurrentUser
@@ -66,6 +67,8 @@ def analyze(file: UploadFile, analysis_data_controller: AnalysisController, user
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="The image dimensions are too large.",
         ) from error
+    except tablet_demo.ReaderBusy as error:  # other readings held the reader too long
+        raise HTTPException(503, str(error), headers={"Retry-After": "60"}) from error
     except (FileNotFoundError, RuntimeError) as error:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

@@ -30,6 +30,8 @@ log = logging.getLogger(__name__)
 
 INVITE_DAYS = 7
 MAX_PENDING = 200  # requests waiting for an admin; more are refused until some are decided
+CAP_LOCK = "invite_request_cap"  # named lock: one request at a time counts and inserts
+CAP_LOCK_SECONDS = 5
 NOTIFY_SECONDS = 10 * 60  # admins hear about new requests at most this often
 PENDING_DAYS = 30  # undecided requests are deleted after this long
 DECIDED_DAYS = 90  # decided requests (name, email, reason) are deleted after this long
@@ -112,11 +114,18 @@ class InviteDataController(DataController):
         """Store a pending request; False when this email already has one (nothing is stored).
 
         Requests older than PENDING_DAYS (undecided) or DECIDED_DAYS (decided) are deleted
-        first, so stale ones neither keep personal data nor hold places under MAX_PENDING."""
+        first, so stale ones neither keep personal data nor hold places under MAX_PENDING.
+
+        The count and the insert run under one named lock (released when the connection closes,
+        after the commit), so concurrent requests cannot all see 199 pending and pass the cap.
+        Raises RequestsPaused also when the lock is not free within CAP_LOCK_SECONDS."""
         now = _now()
         with self.connection() as connection:
             cursor = connection.cursor()
             try:
+                cursor.execute("SELECT GET_LOCK(%s, %s)", (CAP_LOCK, CAP_LOCK_SECONDS))
+                if (cursor.fetchone() or (None,))[0] != 1:
+                    raise RequestsPaused()
                 cursor.execute(
                     "DELETE FROM invite_request WHERE (status = 'pending' AND created_at < %s) "
                     "OR (status <> 'pending' AND decided_at < %s)",
