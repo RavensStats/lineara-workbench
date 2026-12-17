@@ -86,6 +86,7 @@ BOX = {"x": 0.1, "y": 0.1, "w": 0.1, "h": 0.2}
 REASON = "A reason long enough for the rules"
 # Valid bodies, so that a refused body (422) does not hide an access check made after it.
 BODIES = {
+    "DELETE /users/me": {"password": "a password"},
     "PATCH /admin/users/{user_id}": {"reviewer": True},
     "PUT /admin/users/{user_id}/voting": {"can_vote": False, "reason": REASON},
     "POST /analysis/{analysis_id}/corrections": {"sign_id": 1, "uncertain": True},
