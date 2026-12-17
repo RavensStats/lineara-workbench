@@ -42,7 +42,7 @@ version = "4.15.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "idna" },
-    { name = "typing-extensions", marker = "python_full_version < '3.15' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.15'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/a9/d2/f4d173e22df740bc37b1db102b386ba719b66e95b0f0d751f556b387e6d2/anyio-4.15.1.tar.gz", hash = "sha256:9f28306018cbd6d329e64a36d58256edff76dd996fe423bc957326e578b82a94", size = 276966, upload-time = "2026-09-05T10:42:39.44Z" }
 wheels = [
@@ -101,7 +101,7 @@ requires-dist = [
     { name = "torchvision", marker = "sys_platform != 'linux' and extra == 'cpu'" },
     { name = "torchvision", marker = "extra == 'gpu'" },
     { name = "ultralytics", specifier = ">=8.4,<9.0" },
-    { name = "uvicorn", extras = ["standard"], specifier = ">=0.30,<1.0" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.57.0,<1.0" },
 ]
 provides-extras = ["cpu", "gpu"]
 
@@ -403,43 +403,43 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 curand = [
-    { name = "nvidia-curand", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-curand", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine != 'aarch64' and platform_machine != 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'aarch64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (platform_machine == 'x86_64' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform != 'linux' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 
 [[package]]
@@ -1641,7 +1641,7 @@ name = "pytest"
 version = "9.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
     { name = "iniconfig" },
     { name = "packaging" },
     { name = "pluggy" },
@@ -1859,7 +1859,7 @@ version = "1.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
-    { name = "typing-extensions", marker = "python_full_version < '3.13' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/7b/2b/3850dc6bf7ef71b088962eba31dafc6cffd2f96e577ebb0bb316df96da3e/starlette-1.7.0.tar.gz", hash = "sha256:c79f74ea63cff761804fbbfb182f1e0b440c2d07b164d24700c5a1bab5d6ff5d", size = 2736246, upload-time = "2026-09-23T07:30:26.35Z" }
 wheels = [
@@ -1896,18 +1896,18 @@ resolution-markers = [
 dependencies = [
     { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
     { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "filelock", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "fsspec", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "jinja2", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "networkx", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "filelock", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
+    { name = "fsspec", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
+    { name = "jinja2", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
+    { name = "networkx", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
     { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
     { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
     { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
     { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "setuptools", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "sympy", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "setuptools", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
+    { name = "sympy", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
     { name = "triton", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra != 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "typing-extensions", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "typing-extensions", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4b/3c/379349820e9a6e713826de3d0b88f07728541bdcabe2a3afd128871cdc4b/torch-2.14.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:420dbf314c180ee4b86e9bc00aee5746a7d6e5bacdd7df925af671ed393f0b2e", size = 127307099, upload-time = "2026-09-30T17:44:10.421Z" },
@@ -1987,9 +1987,9 @@ resolution-markers = [
     "sys_platform == 'darwin' and extra != 'extra-7-backend-cpu' and extra != 'extra-7-backend-gpu'",
 ]
 dependencies = [
-    { name = "numpy", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "pillow", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "numpy", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
+    { name = "pillow", marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f3/f8/855c7b326ed17a8dac4a03e8e6fec33ef6728e4baa00d816cf1227bb6681/torchvision-0.29.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:3b6eb9d2f8fe9b93d9d37637749df361efeed133d96ddd503184a1b5b12bb27f", size = 1813847, upload-time = "2026-09-30T17:57:01.009Z" },
@@ -2093,9 +2093,9 @@ dependencies = [
     { name = "psutil" },
     { name = "pyyaml" },
     { name = "requests" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
     { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
-    { name = "torchvision", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "torchvision", version = "0.29.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
     { name = "torchvision", version = "0.29.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
     { name = "ultralytics-platform" },
     { name = "ultralytics-thop" },
@@ -2123,7 +2123,7 @@ version = "2.2.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "torch", version = "2.14.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' or extra != 'extra-7-backend-cpu' or extra == 'extra-7-backend-gpu'" },
     { name = "torch", version = "2.14.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-7-backend-cpu') or (extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/b1/bf/b7b993e3b2411fc9894a26b8679931ca07c0d013f05bb620c63ae1911c5f/ultralytics_thop-2.2.2.tar.gz", hash = "sha256:149a89c26c2be35b709fa25951f4644dea13d63017025569a193159a5908e3ed", size = 39543, upload-time = "2026-10-01T09:34:58.406Z" }
@@ -2142,15 +2142,15 @@ wheels = [
 
 [[package]]
 name = "uvicorn"
-version = "0.53.0"
+version = "0.57.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
     { name = "h11" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5d/ad/04bbb797c84fc1f26cb171f7394716f4865ffb8d8c5e1eef42565c2dfa6b/uvicorn-0.53.0.tar.gz", hash = "sha256:a9356f0cb89b3b8621529c5d5eebd69bfe154f4c3f68b4cf2de47e45fa855c2e", size = 110881, upload-time = "2026-09-14T07:44:23.815Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5d/3c/8c3871968aa2fd6ecbc8c446ac285bff7f370ffa2c7d0d83c92ef822e6d7/uvicorn-0.57.0.tar.gz", hash = "sha256:f5e31b22f98a13f276241bfc971f639e6fc97b7e34019d9056f99e9eeac3f276", size = 118937, upload-time = "2026-12-14T12:57:29.15Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/76/18/0eea75741ee812e9f598b687619ce2454f6c3a1c5cd21ea990ec6bd26f45/uvicorn-0.53.0-py3-none-any.whl", hash = "sha256:e8dca71ec86dce5f04e333f0d56cdedf942446e6643b9cea1af0d6d3a02cb03e", size = 87081, upload-time = "2026-09-14T07:44:22.179Z" },
+    { url = "https://files.pythonhosted.org/packages/52/10/be7ba43079ce8f0d73c4b33a084dcec26e8d99b1ca898158ccbf033e70fd/uvicorn-0.57.0-py3-none-any.whl", hash = "sha256:b43db6f4fd31710c256e4f026f06c04a3a299e41941894a5ceba3b96c137e374", size = 89545, upload-time = "2026-12-14T12:57:27.763Z" },
 ]
 
 [package.optional-dependencies]
@@ -2158,7 +2158,7 @@ standard = [
     { name = "httptools" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "uvloop", marker = "(platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32') or (platform_python_implementation == 'PyPy' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform == 'cygwin' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu') or (sys_platform == 'win32' and extra == 'extra-7-backend-cpu' and extra == 'extra-7-backend-gpu')" },
+    { name = "uvloop", marker = "platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'" },
     { name = "watchfiles" },
     { name = "websockets" },
 ]
