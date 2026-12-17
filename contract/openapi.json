@@ -190,6 +190,12 @@
             "title": "Email",
             "type": "string"
           },
+          "has_account": {
+            "default": false,
+            "description": "The email already has an account: approving makes no invite.",
+            "title": "Has Account",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -6371,7 +6377,7 @@
     },
     "/admin/invite-requests/{request_id}/approve": {
       "post": {
-        "description": "Approve a pending request: makes an invite for its email and returns the link (shown once).",
+        "description": "Approve a pending request: makes an invite for its email and returns the link (shown once).\nWhen the email already has an account no invite is made (it could never be used): the\nrequest is approved and `invite` is null.",
         "operationId": "approve_invite_request_admin_invite_requests__request_id__approve_post",
         "parameters": [
           {
@@ -6697,7 +6703,7 @@
         ]
       },
       "post": {
-        "description": "An invite link for this email address, valid once for 7 days (shown once).",
+        "description": "An invite link for this email address, valid once for 7 days (shown once). Older active\ninvites for the same address are revoked.",
         "operationId": "create_invite_admin_invites_post",
         "parameters": [
           {
@@ -6792,7 +6798,7 @@
     },
     "/admin/invites/{invite_id}/revoke": {
       "post": {
-        "description": "Revoke an unused invite: its link stops working.",
+        "description": "Revoke an active invite: its link stops working. Used, revoked and expired invites: 409.",
         "operationId": "revoke_invite_admin_invites__invite_id__revoke_post",
         "parameters": [
           {
@@ -12615,7 +12621,7 @@
     },
     "/invites/requests": {
       "post": {
-        "description": "Ask an admin for an invite. The answer is the same whether or not the email already has a\npending request, so it does not tell anyone who asked. At most 3 requests an hour and 10 a\nday per client address (429).",
+        "description": "Ask an admin for an invite. The answer is the same whether or not the email already has a\npending request, so it does not tell anyone who asked. At most 3 requests an hour and 10 a\nday per client address, or per IPv6 /64 network (429).",
         "operationId": "request_invite_invites_requests_post",
         "parameters": [
           {

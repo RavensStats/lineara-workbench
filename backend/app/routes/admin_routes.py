@@ -219,6 +219,7 @@ def _admin_request(row: dict) -> AdminInviteRequest:
         created_at=_utc(row["created_at"]),
         decided_at=_utc(row.get("decided_at")),
         decided_by=row.get("decided_by"),
+        has_account=bool(row.get("has_account")),
     )
 
 
@@ -277,7 +278,9 @@ def approve_invite_request(
     controller: InviteController,
     background: BackgroundTasks,
 ) -> InviteDecision:
-    """Approve a pending request: makes an invite for its email and returns the link (shown once)."""
+    """Approve a pending request: makes an invite for its email and returns the link (shown once).
+    When the email already has an account no invite is made (it could never be used): the
+    request is approved and `invite` is null."""
     return _decide(request_id, True, admin, controller, background)
 
 
@@ -315,7 +318,8 @@ def create_invite(
     controller: InviteController,
     background: BackgroundTasks,
 ) -> InviteLink:
-    """An invite link for this email address, valid once for 7 days (shown once)."""
+    """An invite link for this email address, valid once for 7 days (shown once). Older active
+    invites for the same address are revoked."""
     try:
         row, token = controller.create_invite(invites.normalise_email(str(payload.email)), admin.id)
     except DatabaseError as error:
@@ -330,7 +334,7 @@ def create_invite(
     responses={**DENIED, 404: {"model": ApiError}, 409: {"model": ApiError}},
 )
 def revoke_invite(invite_id: Identifier, _admin: AdminWrite, controller: InviteController):
-    """Revoke an unused invite: its link stops working."""
+    """Revoke an active invite: its link stops working. Used, revoked and expired invites: 409."""
     try:
         revoked = controller.revoke(invite_id)
     except DatabaseError as error:
@@ -338,5 +342,5 @@ def revoke_invite(invite_id: Identifier, _admin: AdminWrite, controller: InviteC
     if revoked is None:
         raise HTTPException(404, "Invite not found.")
     if not revoked:
-        raise HTTPException(409, "This invite was already used or revoked.")
+        raise HTTPException(409, "This invite was already used, revoked or expired.")
     return Response(status_code=204)

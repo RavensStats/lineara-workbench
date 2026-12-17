@@ -15,6 +15,7 @@ const LINK = ref(null) // { email, link, emailed } of the invite made last
 const COPIED = ref(false)
 const BUSY = ref(false)
 const ERROR = ref('')
+const NOTE = ref('') // what the last decision did, when it made no link
 
 const failure = (error) =>
   error instanceof TypeError
@@ -44,6 +45,7 @@ async function loadInvites() {
 async function run(work) {
   BUSY.value = true
   ERROR.value = ''
+  NOTE.value = ''
   try {
     await work()
   } catch (error) {
@@ -66,6 +68,8 @@ const decide = (request, verdict) =>
     if (!response.ok) throw new Error(await detail(response, 'The request could not be decided.'))
     const decision = await response.json()
     if (decision.invite) showLink(decision.invite)
+    else if (verdict === 'approve')
+      NOTE.value = `${request.email} already has an account, so no invite link was made.`
     await Promise.all([loadRequests(), loadInvites()])
   })
 
@@ -119,6 +123,7 @@ onMounted(() => run(() => Promise.all([loadRequests(), loadInvites()])))
     <p v-if="ERROR" role="alert" class="mt-3 text-confidence-low" data-testid="invites-error">
       {{ ERROR }}
     </p>
+    <p v-if="NOTE" role="status" class="mt-3 text-sm" data-testid="invites-note">{{ NOTE }}</p>
 
     <h3 class="mt-4 font-semibold">Requests</h3>
     <p v-if="!REQUESTS.length" class="mt-1 text-sm text-ink/80" data-testid="invite-requests-none">
@@ -135,6 +140,12 @@ onMounted(() => run(() => Promise.all([loadRequests(), loadInvites()])))
           <span class="font-semibold">{{ request.name }}</span>
           <span class="block text-sm text-ink/80"
             >{{ request.email }} · {{ day(request.created_at) }}</span
+          >
+          <span
+            v-if="request.has_account"
+            class="block text-sm font-semibold"
+            data-testid="invite-request-has-account"
+            >Already has an account: approving makes no link.</span
           >
           <span v-if="request.reason" class="block text-sm break-words">{{ request.reason }}</span>
         </div>

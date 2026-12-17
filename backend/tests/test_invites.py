@@ -3,7 +3,7 @@
 Routes run against an in-memory invite store with the same methods as InviteDataController;
 test_invites_mysql.py runs the SQL."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
@@ -18,14 +18,14 @@ from backend.app.data_controller.user_data_controller import (
 from backend.app.invites import InvalidInvite, RequestsPaused, token_digest, use_invite
 from backend.app.main import app
 from backend.app.model.user import Account, User
-from backend.app.routes import admin_routes, invite_routes, user_routes
+from backend.app.routes import admin_routes, invite_routes, notification_routes, user_routes
 
 TOKEN = "a" * 43
 ADMIN_ID = 7
 
 
 def now():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return invites._now()
 
 
 class FakeInvites:
@@ -52,12 +52,17 @@ class FakeInvites:
                 "created_at": now(),
                 "decided_at": None,
                 "decided_by": None,
+                "announced_at": None,
             }
         )
         return True
 
     def requests(self, status, limit):
-        return [r for r in self.requests_ if r["status"] == status][:limit]
+        return [
+            {**r, "has_account": r["email"] in self.users.created}
+            for r in self.requests_
+            if r["status"] == status
+        ][:limit]
 
     def decide(self, request_id, admin_id, approve):
         row = next((r for r in self.requests_ if r["id"] == request_id), None)
@@ -67,13 +72,18 @@ class FakeInvites:
             return {**row, "changed": False}, None, ""
         row.update(status="approved" if approve else "rejected", decided_at=now())
         invite, token = (
-            self.create_invite(row["email"], admin_id, request_id) if approve else (None, "")
+            self.create_invite(row["email"], admin_id, request_id)
+            if approve and row["email"] not in self.users.created
+            else (None, "")
         )
         return {**row, "changed": True}, invite, token
 
     # invites
     def create_invite(self, email, admin_id, request_id=None):
         token, digest = invites.new_token()
+        for older in self.invites_:
+            if older["email"] == email and admin_routes._invite_status(older) == "active":
+                older["revoked_at"] = now()
         row = {
             "id": len(self.invites_) + 1,
             "token_hash": digest,
@@ -113,10 +123,25 @@ class FakeInvites:
         row = next((i for i in self.invites_ if i["id"] == invite_id), None)
         if row is None:
             return None
-        if row["used_at"] or row["revoked_at"]:
+        if admin_routes._invite_status(row) != "active":
             return False
         row["revoked_at"] = now()
         return True
+
+    def claim_unannounced(self, window_seconds):
+        stamps = [r["announced_at"] for r in self.requests_ if r["announced_at"]]
+        if stamps and (now() - max(stamps)).total_seconds() < window_seconds:
+            return 0, None
+        stamp, count = now(), 0
+        for r in self.requests_:
+            if r["status"] == "pending" and r["announced_at"] is None:
+                r["announced_at"], count = stamp, count + 1
+        return count, stamp
+
+    def unclaim(self, stamp):
+        for r in self.requests_:
+            if r["announced_at"] == stamp:
+                r["announced_at"] = None
 
     def admin_ids(self):
         return self.admins
@@ -146,12 +171,26 @@ class FakeUsers:
         return User(id=len(self.created), email=email, username=username, password="x")
 
 
+class EmptyBell:
+    """NotificationDataController with nothing stored (the bell's own rows are not under test)."""
+
+    def page(self, user_id, limit, before=None):
+        return []
+
+    def unread(self, user_id):
+        return 0
+
+
 @pytest.fixture
 def store():
     fake = FakeInvites()
     users = FakeUsers(fake)
     app.dependency_overrides[invite_routes.get_invite_data_controller] = lambda: fake
     app.dependency_overrides[admin_routes.get_invite_data_controller] = lambda: fake
+    app.dependency_overrides[notification_routes.get_invite_data_controller] = lambda: fake
+    app.dependency_overrides[notification_routes.get_notification_data_controller] = lambda: (
+        EmptyBell()
+    )
     app.dependency_overrides[user_routes.get_user_data_controller] = lambda: users
     fake.users = users
     yield fake
@@ -215,9 +254,16 @@ def token_of(link):
 
 @pytest.mark.parametrize(
     ("value", "mode"),
-    [(None, "open"), ("open", "open"), ("invite", "invite"), (" Invite ", "invite"), ("x", "open")],
+    [
+        (None, "open"),
+        ("open", "open"),
+        ("invite", "invite"),
+        (" Invite ", "invite"),
+        ("x", "invite"),
+    ],
 )
 def test_config_reports_the_registration_mode(monkeypatch, public, value, mode):
+    monkeypatch.delenv("APP_ENV", raising=False)
     if value is None:
         monkeypatch.delenv("REGISTRATION_MODE", raising=False)
     else:
@@ -439,11 +485,17 @@ def test_requests_pause_at_200_pending(invite_mode, public, store):
     assert len(store.requests_) == invites.MAX_PENDING
 
 
+@pytest.fixture
+def clock(monkeypatch):
+    """invites._now, moved by hand."""
+    stamp = [datetime(2026, 1, 1, 12, 0)]
+    monkeypatch.setattr(invites, "_now", lambda: stamp[0])
+    return stamp
+
+
 def test_admins_are_notified_at_most_every_ten_minutes(
-    invite_mode, public, store, notifications, monkeypatch
+    invite_mode, public, store, notifications, monkeypatch, clock
 ):
-    clock = [1000.0]
-    monkeypatch.setattr(invites.time, "monotonic", lambda: clock[0])
     from backend.app.rate_limit import INVITE_REQUESTS_HOUR
 
     monkeypatch.setattr(INVITE_REQUESTS_HOUR, "limit", 1000)
@@ -455,12 +507,68 @@ def test_admins_are_notified_at_most_every_ten_minutes(
     for email in ("b@example.org", "c@example.org", "b@example.org"):  # b twice: one request
         ask(public, email=email)
     assert len(notifications.to(ADMIN_ID)) == 1
-    clock[0] += invites.NOTIFY_SECONDS
+    clock[0] += timedelta(seconds=invites.NOTIFY_SECONDS)
     ask(public, email="d@example.org")
     assert [row[3] for row in notifications.to(ADMIN_ID)] == [
         "1 new invite request",
         "3 new invite requests",
     ]
+
+
+def test_requests_inside_the_window_are_announced_when_it_ends_without_a_later_request(
+    invite_mode, public, store, notifications, monkeypatch, clock
+):
+    from backend.app.rate_limit import INVITE_REQUESTS_HOUR
+
+    monkeypatch.setattr(INVITE_REQUESTS_HOUR, "limit", 1000)
+    ask(public, email="a@example.org")  # announced at once
+    clock[0] += timedelta(minutes=1)
+    ask(public, email="b@example.org")
+    ask(public, email="c@example.org")
+    with logged_in(monkeypatch) as admin:
+        # Inside the window the bell announces nothing new.
+        assert admin.get("/notifications/unread-count").status_code == 200
+        assert [row[3] for row in notifications.to(ADMIN_ID)] == ["1 new invite request"]
+        # After it, nobody else asks, but the admin's bell announces the two waiting requests.
+        clock[0] += timedelta(seconds=invites.NOTIFY_SECONDS)
+        admin.get("/notifications/unread-count")
+        admin.get("/notifications")  # a second poll does not repeat them
+    assert [row[3] for row in notifications.to(ADMIN_ID)] == [
+        "1 new invite request",
+        "2 new invite requests",
+    ]
+
+
+def test_requests_are_announced_on_a_poll_only_in_invite_mode_and_only_for_admins(
+    invite_mode, public, store, notifications, monkeypatch, clock
+):
+    store.add_request("Ada", "ada@example.org", "")
+    with logged_in(monkeypatch, admin=False) as user:
+        user.get("/notifications/unread-count")
+    assert notifications.rows == []
+    monkeypatch.setenv("REGISTRATION_MODE", "open")
+    with logged_in(monkeypatch) as admin:
+        admin.get("/notifications/unread-count")
+    assert notifications.rows == []
+
+
+def test_a_failed_notification_keeps_the_batch_for_the_next_try(
+    invite_mode, public, store, notifications, monkeypatch, clock, caplog
+):
+    broken, add = [True], notifications.add
+
+    def flaky(rows):
+        if broken[0]:
+            raise RuntimeError("database down")
+        add(rows)
+
+    monkeypatch.setattr(notifications, "add", flaky)
+    assert ask(public).status_code == 202  # the request itself still succeeds
+    assert "Could not notify admins" in caplog.text
+    assert store.requests_[0]["announced_at"] is None
+    broken[0] = False
+    assert invites.NOTIFIER.flush(store) == 1
+    assert [row[3] for row in notifications.to(ADMIN_ID)] == ["1 new invite request"]
 
 
 # Admin: requests and invites
@@ -613,3 +721,114 @@ def test_a_failing_email_does_not_fail_the_request(invite_mode, admin, store, mo
     assert response.status_code == 201
     assert len(store.invites_) == 1
     assert "Could not email an invite" in caplog.text
+
+
+# Fail-closed mode, and the lifecycle edges
+
+
+@pytest.mark.parametrize("value", ["invites", "invite-only", "INVITE_ONLY", "closed", "on"])
+def test_an_unknown_mode_means_invite_and_is_logged(monkeypatch, public, store, caplog, value):
+    monkeypatch.setenv("REGISTRATION_MODE", value)
+    invites._warned.discard(value.strip().lower())
+    assert invites.registration_mode() == "invite"
+    assert "treating it as invite" in caplog.text
+    assert register(public).status_code == 403  # no invite: refused, never open
+    assert store.users.created == []
+
+
+@pytest.mark.parametrize(("app_env", "mode"), [("production", "invite"), ("", "open")])
+def test_a_missing_mode_is_invite_in_production(monkeypatch, app_env, mode):
+    monkeypatch.delenv("REGISTRATION_MODE", raising=False)
+    monkeypatch.setenv("APP_ENV", app_env)
+    assert invites.registration_mode() == mode
+    monkeypatch.setenv("REGISTRATION_MODE", "  ")
+    assert invites.registration_mode() == mode
+    monkeypatch.setenv("REGISTRATION_MODE", "open")
+    assert invites.registration_mode() == "open"  # an explicit choice is kept
+
+
+def test_an_expired_invite_cannot_be_revoked(invite_mode, admin, store):
+    row, _ = store.create_invite("ada@example.org", ADMIN_ID)
+    row["expires_at"] = now() - timedelta(seconds=1)
+    response = admin.post(f"/admin/invites/{row['id']}/revoke")
+    assert response.status_code == 409
+    assert "expired" in response.json()["detail"]
+    assert row["revoked_at"] is None
+    assert [i["status"] for i in admin.get("/admin/invites?status=expired").json()["items"]] == [
+        "expired"
+    ]
+
+
+def test_a_new_invite_revokes_older_active_ones_for_the_same_email(
+    invite_mode, admin, public, store
+):
+    first = admin.post("/admin/invites", json={"email": "ada@example.org"}).json()["link"]
+    second = admin.post("/admin/invites", json={"email": "ADA@example.org"}).json()["link"]
+    admin.post("/admin/invites", json={"email": "bob@example.org"})
+    assert public.get(f"/invites/{token_of(first)}").status_code == 404
+    assert public.get(f"/invites/{token_of(second)}").json() == {"email": "ada@example.org"}
+    active = admin.get("/admin/invites").json()["items"]
+    assert sorted(i["email"] for i in active) == ["ada@example.org", "bob@example.org"]
+
+
+def test_approving_a_request_for_a_registered_email_makes_no_invite(
+    invite_mode, admin, public, store
+):
+    ask(public)
+    store.users.created.append("ada@example.org")
+    pending = admin.get("/admin/invite-requests").json()["items"]
+    assert pending[0]["has_account"] is True
+    response = admin.post(f"/admin/invite-requests/{pending[0]['id']}/approve")
+    assert response.status_code == 200
+    assert response.json()["request"]["status"] == "approved"
+    assert response.json()["invite"] is None
+    assert store.invites_ == []
+
+
+def test_the_public_answer_does_not_tell_who_has_an_account(invite_mode, public, store):
+    store.users.created.append("ada@example.org")
+    registered = ask(public).json()
+    assert registered == ask(public, email="new@example.org").json()
+
+
+def test_rate_limit_hit_is_atomic_under_a_concurrent_burst():
+    import threading
+
+    from fastapi import HTTPException
+
+    from backend.app.rate_limit import RateLimit
+
+    limit, passed, start = RateLimit(limit=3, seconds=60), [], threading.Barrier(20)
+
+    def worker():
+        start.wait()
+        try:
+            limit.hit("k", "slow down")
+            passed.append(1)
+        except HTTPException:
+            pass
+
+    threads = [threading.Thread(target=worker) for _ in range(20)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(passed) == 3
+
+
+@pytest.mark.parametrize(
+    ("host", "key"),
+    [
+        ("203.0.113.7", "address:203.0.113.7"),
+        ("2001:db8:1:2:aaaa::1", "network:2001:db8:1:2::/64"),
+        ("2001:db8:1:2:bbbb::9", "network:2001:db8:1:2::/64"),
+        ("::ffff:203.0.113.7", "address:203.0.113.7"),
+        ("testclient", "address:testclient"),
+    ],
+)
+def test_rate_limits_key_ipv6_clients_on_their_64(host, key):
+    from types import SimpleNamespace
+
+    from backend.app.rate_limit import client_key
+
+    assert client_key(SimpleNamespace(client=SimpleNamespace(host=host))) == key

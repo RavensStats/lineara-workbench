@@ -324,6 +324,28 @@ describe('Invites panel', () => {
     expect(wrapper.find('[data-testid="invite-requests-none"]').exists()).toBe(true)
   })
 
+  it('marks a request whose email has an account, and approving it makes no link', async () => {
+    let pending = [{ ...REQUEST, has_account: true }]
+    stubServer({
+      'GET /api/admin/invite-requests?status=pending': () => json({ items: pending }),
+      'GET /api/admin/invites?status=active': () => json({ items: [] }),
+      'POST /api/admin/invite-requests/4/approve': () => {
+        pending = []
+        return json({ request: { ...REQUEST, status: 'approved' }, invite: null })
+      },
+    })
+    await render('/admin', InvitesPanel)
+    expect(wrapper.get('[data-testid="invite-request-has-account"]').text()).toContain(
+      'Already has an account',
+    )
+    await wrapper.get('[data-testid="invite-approve"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="invite-link"]').exists()).toBe(false)
+    const note = wrapper.get('[data-testid="invites-note"]')
+    expect(note.attributes('role')).toBe('status')
+    expect(note.text()).toContain('already has an account')
+  })
+
   it('creates an invite link for an email address', async () => {
     const fetch = stubServer({
       'GET /api/admin/invite-requests?status=pending': () => json({ items: [] }),

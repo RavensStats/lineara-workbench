@@ -8,7 +8,7 @@ from mysql.connector import Error as DatabaseError
 from backend.app.auth import (CurrentUser, AuthenticatedWrite, COOKIE_NAME, SESSION_SECONDS,
                               cookie_secure, csrf_token, is_admin, is_reviewer, token_hash, require_ajax)
 from backend.app.model.user import SessionUser
-from backend.app.rate_limit import FAILED_LOGINS, REGISTRATIONS
+from backend.app.rate_limit import FAILED_LOGINS, REGISTRATIONS, client_key
 from backend.app.invites import (
     INVITE_NOT_VALID,
     INVITE_WRONG_EMAIL,
@@ -75,9 +75,9 @@ def register(
     invite_controller: Annotated[InviteDataController, Depends(get_invite_data_controller)],
 ) -> UserPublic:
     # Each registration hashes a password (~0.8 s of CPU): at most 5 an hour per client address.
-    address = f"address:{request.client.host if request.client else 'unknown'}"
-    REGISTRATIONS.check(address, "Too many registrations from your network. Try again later.")
-    REGISTRATIONS.record(address)
+    REGISTRATIONS.hit(
+        client_key(request), "Too many registrations from your network. Try again later."
+    )
     invite = None
     email = normalise_email(str(payload.email))
     if registration_mode() == "invite":

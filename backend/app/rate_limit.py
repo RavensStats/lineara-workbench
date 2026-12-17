@@ -6,6 +6,7 @@ script hammering one server, and a deployment with several workers can put a sha
 (e.g. at the reverse proxy) in front.
 """
 
+import ipaddress
 import time
 from collections import deque
 from threading import Lock
@@ -35,13 +36,28 @@ class RateLimit:
                 return 0.0
             return max(events[0] + self.seconds - now, 0.0)
 
+    def _forget_idle(self) -> None:
+        if len(self._events) > 50_000:  # forget idle keys rather than grow without bound
+            for idle in [k for k, v in self._events.items() if not v]:
+                del self._events[idle]
+
     def record(self, key: str) -> None:
         now = time.monotonic()
         with self._lock:
             self._recent(key, now).append(now)
-            if len(self._events) > 50_000:  # forget idle keys rather than grow without bound
-                for idle in [k for k, v in self._events.items() if not v]:
-                    del self._events[idle]
+            self._forget_idle()
+
+    def hit(self, key: str, message: str) -> None:
+        """Check and record one event under one lock, so a concurrent burst cannot all pass
+        the check before any of it is recorded. Raises 429 with Retry-After when over."""
+        now = time.monotonic()
+        with self._lock:
+            events = self._recent(key, now)
+            if len(events) >= self.limit:
+                wait = max(events[0] + self.seconds - now, 0.0)
+                raise HTTPException(429, message, headers={"Retry-After": str(int(wait) + 1)})
+            events.append(now)
+            self._forget_idle()
 
     def check(self, key: str, message: str) -> None:
         """Raise 429 with Retry-After when `key` is over the limit."""
@@ -52,6 +68,21 @@ class RateLimit:
     def reset(self) -> None:
         with self._lock:
             self._events.clear()
+
+
+def client_key(request) -> str:
+    """The rate-limit key for a request's client: its IPv4 address, or its IPv6 /64 network
+    (one subscriber usually holds a whole /64, so per-address limits would not hold them)."""
+    host = request.client.host if request.client else "unknown"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return f"address:{host}"
+    if address.version == 6:
+        if address.ipv4_mapped is not None:
+            return f"address:{address.ipv4_mapped}"
+        return f"network:{ipaddress.ip_network(f'{host}/64', strict=False)}"
+    return f"address:{address}"
 
 
 # Failed logins per account and per client address.

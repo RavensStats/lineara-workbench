@@ -15,7 +15,12 @@ from backend.app.model.invite import (
     InviteRequestCreate,
     SiteConfig,
 )
-from backend.app.rate_limit import INVITE_CHECKS, INVITE_REQUESTS_DAY, INVITE_REQUESTS_HOUR
+from backend.app.rate_limit import (
+    INVITE_CHECKS,
+    INVITE_REQUESTS_DAY,
+    INVITE_REQUESTS_HOUR,
+    client_key,
+)
 
 router = APIRouter(tags=["invites"])
 RECEIVED = "Request received. If it is approved, you will get an invite link."
@@ -27,10 +32,6 @@ def get_invite_data_controller() -> InviteDataController:
 
 
 Invites = Annotated[InviteDataController, Depends(get_invite_data_controller)]
-
-
-def client_address(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 @router.get("/config", response_model=SiteConfig)
@@ -51,14 +52,12 @@ def request_invite(
 ) -> InviteRequestAnswer:
     """Ask an admin for an invite. The answer is the same whether or not the email already has a
     pending request, so it does not tell anyone who asked. At most 3 requests an hour and 10 a
-    day per client address (429)."""
+    day per client address, or per IPv6 /64 network (429)."""
     if invites.registration_mode() != "invite":
         raise HTTPException(404, "Anyone can register: invites are not needed.")
-    address = f"address:{client_address(request)}"
+    address = client_key(request)
     for limit in (INVITE_REQUESTS_HOUR, INVITE_REQUESTS_DAY):
-        limit.check(address, "Too many requests. Try again later.")
-    for limit in (INVITE_REQUESTS_HOUR, INVITE_REQUESTS_DAY):
-        limit.record(address)
+        limit.hit(address, "Too many requests. Try again later.")
     if payload.website.strip():  # filled in by a bot: answer as usual, keep nothing
         return InviteRequestAnswer(message=RECEIVED)
     try:
@@ -72,7 +71,7 @@ def request_invite(
     except DatabaseError as error:
         raise HTTPException(503, "Invite storage is unavailable.") from error
     if added:
-        invites.NOTIFIER.request_added(controller.admin_ids)
+        invites.NOTIFIER.flush(controller)
     return InviteRequestAnswer(message=RECEIVED)
 
 
@@ -86,9 +85,7 @@ def check_invite(
 ) -> InviteCheck:
     """The email an invite link is for, while it can still be used. At most 10 checks a minute per
     client address (429). Every invalid link gets the same 404."""
-    address = f"address:{client_address(request)}"
-    INVITE_CHECKS.check(address, "Too many requests. Try again later.")
-    INVITE_CHECKS.record(address)
+    INVITE_CHECKS.hit(client_key(request), "Too many requests. Try again later.")
     try:
         email = controller.valid_email(invites.token_digest(token))
     except DatabaseError as error:

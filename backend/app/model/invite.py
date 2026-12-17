@@ -36,6 +36,10 @@ class AdminInviteRequest(BaseModel):
     created_at: datetime
     decided_at: datetime | None = None
     decided_by: str | None = None
+    has_account: bool = Field(
+        default=False,
+        description="The email already has an account: approving makes no invite.",
+    )
 
 
 class AdminInviteRequestPage(BaseModel):

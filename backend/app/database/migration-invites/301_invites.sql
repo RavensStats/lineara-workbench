@@ -13,8 +13,11 @@ CREATE TABLE IF NOT EXISTS invite_request (
     created_at DATETIME(6) NOT NULL,
     decided_by BIGINT UNSIGNED NULL,
     decided_at DATETIME(6) NULL,
+    announced_at DATETIME(6) NULL,  -- when the admins were told about it (batched)
     UNIQUE KEY uq_invite_request_pending (pending_email),
     INDEX ix_invite_request_status (status, id),
+    INDEX ix_invite_request_announced (announced_at),
+    CONSTRAINT ck_invite_request_decided CHECK ((status = 'pending') = (decided_at IS NULL)),
     FOREIGN KEY (decided_by) REFERENCES `user`(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -31,6 +34,10 @@ CREATE TABLE IF NOT EXISTS invite (
     revoked_at DATETIME(6) NULL,
     request_id BIGINT UNSIGNED NULL,
     CONSTRAINT uq_invite_token UNIQUE (token_hash),
+    INDEX ix_invite_email (email),
+    -- used and revoked exclude each other; a link expires after it was made
+    CONSTRAINT ck_invite_not_used_and_revoked CHECK (used_at IS NULL OR revoked_at IS NULL),
+    CONSTRAINT ck_invite_expiry CHECK (expires_at > created_at),
     FOREIGN KEY (created_by) REFERENCES `user`(id) ON DELETE SET NULL,
     FOREIGN KEY (used_by) REFERENCES `user`(id) ON DELETE SET NULL,
     FOREIGN KEY (request_id) REFERENCES invite_request(id) ON DELETE SET NULL
