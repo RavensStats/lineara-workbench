@@ -64,7 +64,7 @@ const routes = [
     meta: { title: 'Community guidelines' },
   },
   // Invite links (invite-only sign-up) say /register?invite=…: the sign-up page, which reads it.
-  { path: '/register', name: 'register', component: () => import('../views/SignupView.vue') },
+  { path: '/register', name: 'register', component: () => import('../views/SignupView.vue'), meta: { title: 'Create an account' } },
   {
     path: '/profile',
     name: 'profile',

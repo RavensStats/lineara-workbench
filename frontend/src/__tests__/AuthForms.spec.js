@@ -59,6 +59,21 @@ describe('Authentication forms', () => {
     expect(wrapper.find('input[name="password"]').exists()).toBe(false)
   })
 
+  it.each([
+    ['/login', ['username', 'password'], 'Log in'],
+    ['/signup', ['username', 'email', 'password'], 'Create an account'],
+  ])('%s has a visible label for every field and a sentence-case heading', async (path, fields, heading) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({}) }))
+    await render(path)
+    expect(wrapper.get('h1').text()).toBe(heading)
+    for (const field of fields) {
+      const input = wrapper.get(`input[name="${field}"]`)
+      const label = wrapper.get(`label[for="${input.attributes('id')}"]`)
+      expect(label.isVisible()).toBe(true)
+      expect(label.text().toLowerCase()).toBe(field)
+    }
+  })
+
   it('registers through the API and returns to the existing login page', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ id: 2, email: 'dev@ase3.com', username: 'Developer' }) })
     vi.stubGlobal('fetch', fetch)
@@ -69,7 +84,7 @@ describe('Authentication forms', () => {
     expect(fetch).toHaveBeenCalledWith('/api/users/register', expect.objectContaining({
       body: JSON.stringify({ username: 'Developer', password: 'dev', email: 'dev@ase3.com' }),
     }))
-    expect(wrapper.get('h1').text()).toBe('LOGIN')
+    expect(wrapper.get('h1').text()).toBe('Log in')
     expect(router.currentRoute.value.path).toBe('/login')
   })
 
