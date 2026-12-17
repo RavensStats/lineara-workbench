@@ -319,6 +319,7 @@ class BoxSetDataController(DataController):
             try:
                 # The same row lock as create_release, so a release and this change serialise.
                 cursor.execute("SELECT id FROM box_set WHERE id = %s FOR UPDATE", (set_id,))
+                cursor.fetchone()
                 if level == "none" and self._released(cursor, set_id):
                     raise Released()
                 cursor.execute("UPDATE box_set SET everyone = %s WHERE id = %s", (level, set_id))
@@ -508,6 +509,7 @@ class BoxSetDataController(DataController):
             cursor = connection.cursor(dictionary=True)
             try:
                 cursor.execute("SELECT id FROM box_set WHERE id = %s FOR UPDATE", (set_id,))
+                cursor.fetchone()
                 if self._released(cursor, set_id):
                     raise Released()
                 try:
