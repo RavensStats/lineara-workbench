@@ -160,7 +160,11 @@ def _framed(image: Image.Image) -> bytes:
 def _drawn_preview(occurrence: glyph_index.Occurrence) -> bytes | None:
     """The occurrence's own drawing if its crop is downloaded, else its box cut from the tracing."""
     try:
-        crop = reading.sign_image(occurrence.slug, occurrence.position) if occurrence.has_crop else None
+        crop = (
+            reading.sign_image(occurrence.slug, occurrence.position)
+            if occurrence.has_crop
+            else None
+        )
     except ValueError:  # the tablet's document is not downloaded: use its tracing, if any
         crop = None
     if crop is not None:
