@@ -347,7 +347,7 @@ def test_init_sql_carries_the_followup_migration():
     )
     check = "CHECK ((status = 'pending') = (reviewed_at IS NULL))"
     assert "chk_correction_reviewed" in init and check in init
-    assert "chk_correction_reviewed" in migration and check.replace("'", "''") in migration
+    assert "chk_correction_reviewed" in migration and check in migration
     user = init.split("CREATE TABLE IF NOT EXISTS `user`")[1].split(") ENGINE")[0]
     assert "created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)" in user
     assert "MODIFY COLUMN created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)" in migration

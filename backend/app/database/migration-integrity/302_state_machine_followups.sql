@@ -16,11 +16,14 @@ ALTER TABLE `user` MODIFY COLUMN created_at DATETIME(6) NOT NULL DEFAULT CURRENT
 --    row forgets a stray review time, and a decided row without one takes its creation time.
 UPDATE sign_correction SET reviewed_at = NULL WHERE status = 'pending' AND reviewed_at IS NOT NULL;
 UPDATE sign_correction SET reviewed_at = created_at WHERE status <> 'pending' AND reviewed_at IS NULL;
+-- Dropped and added again so the file can be rerun. The ADD is a plain statement, not a
+-- prepared one, so its 'pending' has the client's character set, as in init.sql.
 SET @statement = IF(
     (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sign_correction'
        AND CONSTRAINT_NAME = 'chk_correction_reviewed') = 0,
-    'ALTER TABLE sign_correction ADD CONSTRAINT chk_correction_reviewed '
-    'CHECK ((status = ''pending'') = (reviewed_at IS NULL))',
-    'DO 0');
+    'DO 0',
+    'ALTER TABLE sign_correction DROP CHECK chk_correction_reviewed');
 PREPARE statement FROM @statement; EXECUTE statement; DEALLOCATE PREPARE statement;
+ALTER TABLE sign_correction ADD CONSTRAINT chk_correction_reviewed
+    CHECK ((status = 'pending') = (reviewed_at IS NULL));
