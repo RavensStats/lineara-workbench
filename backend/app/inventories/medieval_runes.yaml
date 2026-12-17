@@ -1,0 +1,174 @@
+# Medieval runes (the "futhork" extended with dotted runes), c. AD 1100-1500.
+#
+# STATUS: PROVISIONAL. Medieval rune-rows differ by region and century; there is
+# no single canonical inventory the way there is for the two futharks. This list
+# is the common core: the Younger Futhark runes plus the dotted and Latin-loan
+# runes the Unicode Standard encodes as medieval letters. The runologist must
+# confirm (or replace) it before medieval classes are trained on real data.
+# TODO(runologist): confirm the a/æ assignment of the two ár forms, whether the
+# rare Latin loans (c, q, x, z) are worth classes at all, and the Norwegian use
+# of ýr for y.
+#
+# Sources:
+# - Code points, characters, Unicode names (which give the sound value, e.g.
+#   RUNIC LETTER E): The Unicode Standard, Runic block U+16A0-U+16FF
+#   (https://www.unicode.org/charts/PDF/U16A0.pdf); checked against Python's
+#   unicodedata by the tests.
+# - Values and the dotted-rune system: Terje Spurkland, "Norwegian Runes and
+#   Runic Inscriptions" (Boydell, 2005), ch. 8-9 (medieval rune-row, Bryggen);
+#   Michael P. Barnes, "Runes: A Handbook" (Boydell, 2012), ch. 8.
+script: medieval
+title: Medieval runes (provisional core inventory)
+status: provisional
+expected_count: 28
+signs:
+  - id: md_a
+    translit: a
+    name: ár (short-twig form)
+    forms:
+      - {codepoint: U+16C6, char: ᛆ, unicode_name: RUNIC LETTER SHORT-TWIG-AR A, variants: [standard]}
+  - id: md_ae
+    translit: æ
+    name: ár (long-branch form)
+    forms:
+      - {codepoint: U+16C5, char: ᛅ, unicode_name: RUNIC LETTER LONG-BRANCH-AR AE, variants: [standard]}
+  - id: md_b
+    translit: b
+    name: bjarkan
+    forms:
+      - {codepoint: U+16D2, char: ᛒ, unicode_name: RUNIC LETTER BERKANAN BEORC BJARKAN B, variants: [standard]}
+  - id: md_c
+    translit: c
+    name: (Latin loan)
+    notes: Rare.
+    forms:
+      - {codepoint: U+16CD, char: ᛍ, unicode_name: RUNIC LETTER C, variants: [standard]}
+  - id: md_d
+    translit: d
+    name: dotted Týr
+    forms:
+      - {codepoint: U+16D1, char: ᛑ, unicode_name: RUNIC LETTER D, variants: [standard]}
+  - id: md_e
+    translit: e
+    name: dotted íss
+    forms:
+      - {codepoint: U+16C2, char: ᛂ, unicode_name: RUNIC LETTER E, variants: [standard]}
+  - id: md_f
+    translit: f
+    name: fé
+    forms:
+      - {codepoint: U+16A0, char: ᚠ, unicode_name: RUNIC LETTER FEHU FEOH FE F, variants: [standard]}
+  - id: md_g
+    translit: g
+    name: dotted kaun
+    forms:
+      - {codepoint: U+16B5, char: ᚵ, unicode_name: RUNIC LETTER G, variants: [standard]}
+  - id: md_h
+    translit: h
+    name: hagall
+    forms:
+      - {codepoint: U+16BC, char: ᚼ, unicode_name: RUNIC LETTER LONG-BRANCH-HAGALL H, variants: [standard]}
+  - id: md_i
+    translit: i
+    name: íss
+    forms:
+      - {codepoint: U+16C1, char: ᛁ, unicode_name: RUNIC LETTER ISAZ IS ISS I, variants: [standard]}
+  - id: md_k
+    translit: k
+    name: kaun
+    forms:
+      - {codepoint: U+16B4, char: ᚴ, unicode_name: RUNIC LETTER KAUN K, variants: [standard]}
+  - id: md_l
+    translit: l
+    name: lǫgr
+    forms:
+      - {codepoint: U+16DA, char: ᛚ, unicode_name: RUNIC LETTER LAUKAZ LAGU LOGR L, variants: [standard]}
+      - {codepoint: U+16DB, char: ᛛ, unicode_name: RUNIC LETTER DOTTED-L, variants: [dotted]}
+  - id: md_m
+    translit: m
+    name: maðr
+    forms:
+      - {codepoint: U+16D8, char: ᛘ, unicode_name: RUNIC LETTER LONG-BRANCH-MADR M, variants: [standard]}
+  - id: md_n
+    translit: n
+    name: nauðr
+    forms:
+      - {codepoint: U+16BE, char: ᚾ, unicode_name: RUNIC LETTER NAUDIZ NYD NAUD N, variants: [standard]}
+  - id: md_o
+    translit: o
+    name: óss (medieval form)
+    forms:
+      - {codepoint: U+16AE, char: ᚮ, unicode_name: RUNIC LETTER O, variants: [standard]}
+  - id: md_oe
+    translit: ø
+    name: (dotted or barred o)
+    forms:
+      - {codepoint: U+16AF, char: ᚯ, unicode_name: RUNIC LETTER OE, variants: [standard]}
+  - id: md_p
+    translit: p
+    name: dotted bjarkan
+    forms:
+      - {codepoint: U+16D4, char: ᛔ, unicode_name: RUNIC LETTER DOTTED-P, variants: [standard]}
+  - id: md_q
+    translit: q
+    name: (Latin loan)
+    notes: Rare.
+    forms:
+      - {codepoint: U+16E9, char: ᛩ, unicode_name: RUNIC LETTER Q, variants: [standard]}
+  - id: md_r
+    translit: r
+    name: reið
+    forms:
+      - {codepoint: U+16B1, char: ᚱ, unicode_name: RUNIC LETTER RAIDO RAD REID R, variants: [standard]}
+  - id: md_s
+    translit: s
+    name: sól
+    forms:
+      - {codepoint: U+16CB, char: ᛋ, unicode_name: RUNIC LETTER SIGEL LONG-BRANCH-SOL S, variants: [standard]}
+      - {codepoint: U+16CC, char: ᛌ, unicode_name: RUNIC LETTER SHORT-TWIG-SOL S, variants: [short]}
+  - id: md_t
+    translit: t
+    name: Týr
+    forms:
+      - {codepoint: U+16CF, char: ᛏ, unicode_name: RUNIC LETTER TIWAZ TIR TYR T, variants: [standard]}
+      - {codepoint: U+16D0, char: ᛐ, unicode_name: RUNIC LETTER SHORT-TWIG-TYR T, variants: [short]}
+  - id: md_th
+    translit: þ
+    name: þurs
+    forms:
+      - {codepoint: U+16A6, char: ᚦ, unicode_name: RUNIC LETTER THURISAZ THURS THORN, variants: [standard]}
+  - id: md_u
+    translit: u
+    name: úr
+    forms:
+      - {codepoint: U+16A2, char: ᚢ, unicode_name: RUNIC LETTER URUZ UR U, variants: [standard]}
+  - id: md_v
+    translit: v
+    name: dotted fé
+    forms:
+      - {codepoint: U+16A1, char: ᚡ, unicode_name: RUNIC LETTER V, variants: [standard]}
+  - id: md_x
+    translit: x
+    name: (Latin loan)
+    notes: Rare.
+    forms:
+      - {codepoint: U+16EA, char: ᛪ, unicode_name: RUNIC LETTER X, variants: [standard]}
+  - id: md_y
+    translit: y
+    name: dotted úr
+    notes: Norwegian inscriptions also write y with ýr (U+16E6).
+    forms:
+      - {codepoint: U+16A4, char: ᚤ, unicode_name: RUNIC LETTER Y, variants: [standard]}
+      - {codepoint: U+16E6, char: ᛦ, unicode_name: RUNIC LETTER LONG-BRANCH-YR, variants: [yr]}
+  - id: md_z
+    translit: z
+    name: (Latin loan)
+    notes: Rare.
+    forms:
+      - {codepoint: U+16CE, char: ᛎ, unicode_name: RUNIC LETTER Z, variants: [standard]}
+  - id: md_o_oss
+    translit: o
+    name: óss (Viking-Age form, still used early in the period)
+    notes: TODO(runologist) merge with md_o or keep apart; kept apart so the classes stay one shape each.
+    forms:
+      - {codepoint: U+16AC, char: ᚬ, unicode_name: RUNIC LETTER LONG-BRANCH-OSS O, variants: [standard]}

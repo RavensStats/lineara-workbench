@@ -17,6 +17,8 @@ class CatalogueSign(BaseModel):
     preview_url: str | None = (
         None  # a small picture: its most typical corpus drawing or its character
     )
+    script: str = "linear_a"  # the SCRIPT setting, e.g. "younger_futhark"
+    forms: list[str] = []  # every Unicode form of a rune (long-branch, short-twig, ...)
 
 
 class CorrectionCreate(BaseModel):

@@ -207,7 +207,7 @@ const pct = (value) => value * 100
     role="application"
     :aria-label="
       readOnly
-        ? 'Tablet with its boxes (read only)'
+        ? `${alt} with its boxes (read only)`
         : 'Box editor. Select a box by clicking it or from the list of boxes; then arrows move it, Shift and arrows resize it, Delete removes it.'
     "
     data-testid="box-editor"

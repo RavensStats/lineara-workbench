@@ -44,7 +44,7 @@ def test_request_approve_register_once_and_revoke(monkeypatch):
         ]
 
         monkeypatch.setenv("REGISTRATION_MODE", "invite")
-        assert visitor.get("/config").json() == {"registration_mode": "invite"}
+        assert visitor.get("/config").json()["registration_mode"] == "invite"
         member = {
             "username": f"inv-member-{name}",
             "email": emails[1],

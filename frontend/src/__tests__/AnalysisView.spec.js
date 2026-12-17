@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import AnalysisView from '../views/AnalysisView.vue'
 import { analysis } from './analysisFixture.js'
+import { setSiteConfig } from '../composables/useSiteConfig'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 let wrapper
 
@@ -87,6 +89,38 @@ describe('Analysis page', () => {
 
     expect(wrapper.find('[data-testid="sign-correction"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Click its box to correct it')
+  })
+
+  it('lets a rune site box an unread photo by hand', async () => {
+    setSiteConfig({ registration_mode: 'invite', script: 'younger_futhark' })
+    const unread = { ...analysis, analysis_id: 12, trained: false, signs: [], lines: [], formulas: [], confidence: 0, summary: 'No sign reader runs for this script.' }
+    const fetch = vi.fn((url) => Promise.resolve(url === '/api/users/me'
+      ? { ok: true, json: async () => ({ user: { id: 1 }, csrf_token: 'csrf' }) }
+      : url === '/api/box-sets' ? { ok: true, status: 201, json: async () => ({ id: 5 }) }
+        : { ok: true, json: async () => unread }))
+    vi.stubGlobal('fetch', fetch)
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<p />' } },
+        { path: '/box-sets/:id', component: { template: '<p>Editor</p>' } },
+      ],
+    })
+    wrapper = mount(AnalysisView, { global: { plugins: [router] } })
+    expect(wrapper.get('h1').text()).toBe('Upload a photo of an inscription')
+    const input = wrapper.get('input[type="file"]')
+    Object.defineProperty(input.element, 'files', { value: [new File(['png'], 'stone.png', { type: 'image/png' })] })
+    await input.trigger('change')
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Confidence')
+    const button = wrapper.get('[data-testid="correct-boxes"]')
+    expect(button.text()).toBe('Draw the boxes')
+    await button.trigger('click')
+    await flushPromises()
+    const [, options] = fetch.mock.calls.find(([url]) => url === '/api/box-sets')
+    expect(JSON.parse(options.body)).toEqual({ analysis_id: 12 })
+    expect(router.currentRoute.value.path).toBe('/box-sets/5')
   })
 
   it('shows the server message when the reader is unavailable', async () => {

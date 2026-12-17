@@ -8,7 +8,7 @@ from io import BytesIO
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from backend.app import tablet_demo
+from backend.app import scripts, tablet_demo
 from backend.app.data_controller.data_controller import DataController
 from backend.app.image_storage import store_image, remove_image
 from backend.app.model.analysis import (AnalysisResult, AnalysisMetadata, AnalysisHistoryDetail,
@@ -121,7 +121,7 @@ class AnalysisDataController(DataController):
 
         Raises ImageTooLargeError when the image declares more than
         Image.MAX_IMAGE_PIXELS pixels, and FileNotFoundError or RuntimeError
-        when no model can run.
+        when no model can run. With a rune SCRIPT no reader runs: the result has no signs.
         """
         try:
             image = Image.open(BytesIO(image_bytes))
@@ -136,6 +136,20 @@ class AnalysisDataController(DataController):
             return None
 
         started = time.perf_counter()
+        if not scripts.has_reader():
+            # A rune script has no sign reader: keep the image, and the scholar boxes it by hand.
+            return AnalysisResult(
+                symbol_interpretation="No signs read",
+                summary="No sign reader runs for this script: open the box editor to draw and name "
+                        "the signs yourself.",
+                confidence=0,
+                time_taken=round(time.perf_counter() - started, 2),
+                width=image.width,
+                height=image.height,
+                trained=False,
+                model_version=None,
+                signs=[],
+            )
         bgr = np.ascontiguousarray(np.asarray(image)[:, :, ::-1])  # the reader expects OpenCV's BGR
         read = tablet_demo.predictions_for(tablet_demo.read_image(bgr))
         classifier = tablet_demo.active_classifier()
@@ -241,7 +255,8 @@ def describe_sign(sign: str | None, catalogue: dict) -> dict:
         return dict(sign=None, label="Unnamed sign", reading=None, role="unknown", glyph=None)
     entry = catalogue.get(sign, {})
     return dict(sign=sign, label=entry.get("name") or sign, reading=entry.get("reading"),
-                role=role_of(sign, entry.get("reading"), entry.get("roles") or []), glyph=glyph(sign))
+                role=role_of(sign, entry.get("reading"), entry.get("roles") or []),
+                glyph=entry.get("glyph") or glyph(sign))
 
 
 def _fallback(signs: list[DetectedSign]) -> str:

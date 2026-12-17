@@ -119,7 +119,8 @@ class BoxSetDataController(DataController):
         )
 
     def create_from_analysis(self, owner_id: int, analysis_id: int) -> tuple[int, bool] | None:
-        """The owner's copy of their own analysis, made from the model's boxes if it does not exist yet.
+        """The owner's copy of their own analysis, made from the model's boxes if it does not exist yet
+        (with no boxes when no trained reader read it).
         Returns (id, created), or None when the analysis is not theirs. Raises NotEditable."""
         existing = self.find_for_analysis(owner_id, analysis_id)
         if existing is not None:
@@ -132,23 +133,22 @@ class BoxSetDataController(DataController):
         if not rows:
             return None
         result = json.loads(rows[0]["result_json"])
-        if not result.get("trained"):
-            raise NotEditable(
-                "Boxes from the generic model are objects, not Linear A signs, so they cannot be corrected."
-            )
         if rows[0]["image_key"] is None:
             raise NotEditable(
                 "This analysis was saved before images were kept, so its boxes cannot be shown to edit."
             )
+        # Only a trained reader's boxes are signs. Without one (a rune script, or only the generic
+        # model installed) the copy starts with no boxes and the scholar draws them.
+        trained = bool(result.get("trained"))
         try:
             set_id = self._insert(
                 owner_id,
                 analysis_id,
                 None,
-                "model",
+                "model" if trained else "scholar",
                 result["width"],
                 result["height"],
-                result.get("signs", []),
+                result.get("signs", []) if trained else [],
             )
         except IntegrityError as error:
             # Two tabs pressed "Correct the boxes" at once: the other one made the copy.

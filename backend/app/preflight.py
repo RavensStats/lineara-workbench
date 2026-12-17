@@ -10,7 +10,7 @@ import logging
 import os
 import re
 
-from backend.app import invites
+from backend.app import invites, scripts
 from backend.app.auth import cookie_secure, env_reviewers
 from backend.app.data_controller.data_controller import DataController
 from backend.app.data_controller.user_data_controller import DEV_SEED_HASH
@@ -68,6 +68,10 @@ def problems(app, controller: PreflightDataController) -> list[str]:
         )
     if os.getenv("MODEL_INTEGRITY", "").strip().lower() == "off":
         found.append("MODEL_INTEGRITY=off: model files would load without their pinned SHA-256.")
+    try:
+        scripts.check()  # a rune site needs only its inventory, not the Linear A model files
+    except (ValueError, OSError) as error:
+        found.append(f"SCRIPT: {error}")
     if app.docs_url or app.redoc_url or app.openapi_url:
         found.append("The API docs (/docs, /redoc, /openapi.json) are enabled.")
     try:

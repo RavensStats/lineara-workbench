@@ -11,6 +11,9 @@ import SignCorrection from '../components/analysis/SignCorrection.vue'
 import { openCopy } from '../composables/useBoxSet'
 import { catalogueReady } from '../composables/useCatalogue'
 import SymbolDiscussionDialog from '../components/SymbolDiscussionDialog.vue'
+import { useScriptTerms } from '../state/scriptTerms'
+
+const TERMS = useScriptTerms()
 
 const ALLOWED_TYPES = ['image/png', 'image/jpeg']
 const STATUS = ref('idle')
@@ -171,7 +174,7 @@ onBeforeUnmount(revokePreview)
             <path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
         </svg>
 
-        <h1 class="text-2xl font-bold">Upload File</h1>
+        <h1 class="text-2xl font-bold">Upload a photo of {{ TERMS.object === 'inscription' ? 'an' : 'a' }} {{ TERMS.object }}</h1>
         <p class="text-ink/80">Drag an image here, or</p>
 
         <label
@@ -216,7 +219,7 @@ onBeforeUnmount(revokePreview)
                     <dt class="text-ink/80">Transliteration</dt>
                     <dd class="font-medium">{{ ANALYSIS.symbol_interpretation }}</dd>
                 </div>
-                <div class="flex justify-between gap-4 py-2">
+                <div v-if="ANALYSIS.signs.length" class="flex justify-between gap-4 py-2">
                     <dt class="text-ink/80">Confidence</dt>
                     <dd class="font-medium">{{ round(ANALYSIS.confidence, 2) }}%</dd>
                 </div>
@@ -227,15 +230,17 @@ onBeforeUnmount(revokePreview)
             </dl>
 
             <p v-if="ANALYSIS.trained && ANALYSIS.signs.length" class="mt-6 text-sm text-ink/80">Is a sign misread? Click its box to suggest the right sign to a reviewer.</p>
+            <!-- Without a trained reader (a rune site, or only the generic model) the copy starts
+                 with no boxes and the scholar draws them. -->
             <button
-            v-if="ANALYSIS.trained && ANALYSIS.analysis_id"
+            v-if="ANALYSIS.analysis_id"
             type="button"
             class="mt-6 block cursor-pointer rounded bg-bar px-5 py-1.5 font-semibold hover:brightness-95 disabled:opacity-60"
             :disabled="OPENING"
             data-testid="correct-boxes"
             @click="correctBoxes"
             >
-                {{ OPENING ? 'Opening…' : 'Correct the boxes' }}
+                {{ OPENING ? 'Opening…' : ANALYSIS.trained ? 'Correct the boxes' : 'Draw the boxes' }}
             </button>
             <p v-if="OPEN_ERROR" role="alert" class="mt-2 text-confidence-low">{{ OPEN_ERROR }}</p>
             <RouterLink v-if="ANALYSIS.analysis_id" :to="`/profile/history/${ANALYSIS.analysis_id}`" class="mt-6 inline-block underline">Saved in your history →</RouterLink>

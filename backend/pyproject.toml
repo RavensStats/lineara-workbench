@@ -15,6 +15,8 @@ dependencies = [
     # Ultralytics patches Image.open to load pi-heif on any decode error and tries to
     # pip-install it at request time when missing, turning a bad upload into a 500.
     "pi-heif>=1.4,<2",
+    # backend/app/scripts.py reads the rune inventories (backend/app/inventories/*.yaml).
+    "pyyaml>=6.0,<7",
 ]
 
 [project.optional-dependencies]

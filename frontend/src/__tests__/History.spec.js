@@ -102,10 +102,10 @@ it('opens the corrected copy from a saved analysis', async () => {
   expect(JSON.parse(options.body)).toEqual({ analysis_id: 12 })
   expect(router.currentRoute.value.path).toBe('/box-sets/5')
 })
-it('offers no box correction for the generic model', async () => {
+it('offers to draw the boxes by hand when no trained reader read the image', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ...metadata, image_url: '/api/analysis/12/image', result: { ...analysis, trained: false } }) })))
   await render('/profile/history/12')
-  expect(wrapper.find('[data-testid="correct-boxes"]').exists()).toBe(false)
+  expect(wrapper.get('[data-testid="correct-boxes"]').text()).toBe('Draw the boxes')
 })
 it('does not expose a missing or foreign result', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))

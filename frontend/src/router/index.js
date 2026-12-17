@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { loadSession } from '../state/session'
-import { SITE_NAME } from '../state/siteInfo'
+import { watch } from 'vue'
+import { SCRIPT } from '../composables/useSiteConfig'
+import { termsFor } from '../state/scriptTerms'
 
 const routes = [
   { path: '/community', name: 'community', component: () => import('../views/CommunityView.vue'), meta: { title: 'Community' } },
@@ -82,10 +84,12 @@ const routes = [
   },
 ]
 
-/** The browser tab title for a route: "<page> · Linear A Workbench", or the site name alone. */
+/** The browser tab title for a route: "<page> · Linear A Workbench", or the site name alone
+ * (the rune scripts' site name on a runes site). */
 export function pageTitle(to) {
+  const site = termsFor(SCRIPT.value).siteName
   const title = typeof to.meta?.title === 'function' ? to.meta.title(to) : to.meta?.title
-  return title ? `${title} · ${SITE_NAME}` : SITE_NAME
+  return title ? `${title} · ${site}` : site
 }
 
 const router = createRouter({
@@ -106,6 +110,11 @@ router.beforeEach(async (to) => {
 
 router.afterEach((to) => {
   document.title = pageTitle(to)
+})
+
+// The script arrives with the site config, after the first page may have been titled.
+watch(SCRIPT, () => {
+  document.title = pageTitle(router.currentRoute.value)
 })
 
 export default router

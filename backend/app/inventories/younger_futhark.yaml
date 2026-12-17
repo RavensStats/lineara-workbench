@@ -1,0 +1,125 @@
+# Younger Futhark: the 16-rune row of the Viking Age, c. AD 800-1100.
+#
+# Two main variant sets are listed per rune:
+# - long_branch ("Danish" or "normal" runes), the usual form on Danish and most
+#   Swedish (e.g. Uppland) runestones;
+# - short_twig ("Swedish-Norwegian" or Rök runes), common in Norway and
+#   Östergötland and on everyday objects.
+# Many stones mix the two. Staveless (Hälsinge) runes are not covered: Unicode
+# has no code points for them.
+#
+# Sources:
+# - Code points, characters and Unicode names: The Unicode Standard, Runic block
+#   U+16A0-U+16FF (https://www.unicode.org/charts/PDF/U16A0.pdf); `unicode_name`
+#   is checked against Python's unicodedata by the tests.
+# - Names (Old Norse, as in the Old Norwegian and Old Icelandic rune poems) and
+#   transliterations: Michael P. Barnes, "Runes: A Handbook" (Boydell, 2012),
+#   ch. 6-7; Terje Spurkland, "Norwegian Runes and Runic Inscriptions"
+#   (Boydell, 2005), ch. 4; transliteration conventions of Samnordisk
+#   runtextdatabas (Uppsala University).
+# - The secondary values in `notes` (u also o/w/v, k also g, t also d, b also p,
+#   i also e) are the standard ones the 16-rune row has to carry.
+script: younger_futhark
+title: Younger Futhark (16 runes; long-branch and short-twig)
+status: established
+expected_count: 16
+signs:
+  - id: yf_fe
+    name: fé
+    translit: f
+    notes: Also v between vowels.
+    forms:
+      - {codepoint: U+16A0, char: ᚠ, unicode_name: RUNIC LETTER FEHU FEOH FE F, variants: [long_branch, short_twig]}
+  - id: yf_ur
+    name: úr
+    translit: u
+    notes: Also o, w, v.
+    forms:
+      - {codepoint: U+16A2, char: ᚢ, unicode_name: RUNIC LETTER URUZ UR U, variants: [long_branch, short_twig]}
+  - id: yf_thurs
+    name: þurs
+    translit: þ
+    notes: Also ð, and d in later inscriptions.
+    forms:
+      - {codepoint: U+16A6, char: ᚦ, unicode_name: RUNIC LETTER THURISAZ THURS THORN, variants: [long_branch, short_twig]}
+  - id: yf_oss
+    name: óss
+    translit: o
+    notes: Nasal ą in older transliterations.
+    forms:
+      - {codepoint: U+16AC, char: ᚬ, unicode_name: RUNIC LETTER LONG-BRANCH-OSS O, variants: [long_branch]}
+      - {codepoint: U+16AD, char: ᚭ, unicode_name: RUNIC LETTER SHORT-TWIG-OSS O, variants: [short_twig]}
+  - id: yf_reid
+    name: reið
+    translit: r
+    forms:
+      - {codepoint: U+16B1, char: ᚱ, unicode_name: RUNIC LETTER RAIDO RAD REID R, variants: [long_branch, short_twig]}
+  - id: yf_kaun
+    name: kaun
+    translit: k
+    notes: Also g and ng.
+    forms:
+      - {codepoint: U+16B4, char: ᚴ, unicode_name: RUNIC LETTER KAUN K, variants: [long_branch, short_twig]}
+  - id: yf_hagall
+    name: hagall
+    translit: h
+    forms:
+      - {codepoint: U+16BC, char: ᚼ, unicode_name: RUNIC LETTER LONG-BRANCH-HAGALL H, variants: [long_branch]}
+      - {codepoint: U+16BD, char: ᚽ, unicode_name: RUNIC LETTER SHORT-TWIG-HAGALL H, variants: [short_twig]}
+  - id: yf_naudr
+    name: nauðr
+    translit: n
+    forms:
+      - {codepoint: U+16BE, char: ᚾ, unicode_name: RUNIC LETTER NAUDIZ NYD NAUD N, variants: [long_branch]}
+      - {codepoint: U+16BF, char: ᚿ, unicode_name: RUNIC LETTER SHORT-TWIG-NAUD N, variants: [short_twig]}
+  - id: yf_isa
+    name: íss
+    translit: i
+    notes: Also e.
+    forms:
+      - {codepoint: U+16C1, char: ᛁ, unicode_name: RUNIC LETTER ISAZ IS ISS I, variants: [long_branch, short_twig]}
+  - id: yf_ar
+    name: ár
+    translit: a
+    notes: Also æ. The long-branch form is transliterated a in Viking-Age texts; Unicode names it AE.
+    forms:
+      - {codepoint: U+16C5, char: ᛅ, unicode_name: RUNIC LETTER LONG-BRANCH-AR AE, variants: [long_branch]}
+      - {codepoint: U+16C6, char: ᛆ, unicode_name: RUNIC LETTER SHORT-TWIG-AR A, variants: [short_twig]}
+  - id: yf_sol
+    name: sól
+    translit: s
+    forms:
+      - {codepoint: U+16CB, char: ᛋ, unicode_name: RUNIC LETTER SIGEL LONG-BRANCH-SOL S, variants: [long_branch]}
+      - {codepoint: U+16CC, char: ᛌ, unicode_name: RUNIC LETTER SHORT-TWIG-SOL S, variants: [short_twig]}
+  - id: yf_tyr
+    name: Týr
+    translit: t
+    notes: Also d.
+    forms:
+      - {codepoint: U+16CF, char: ᛏ, unicode_name: RUNIC LETTER TIWAZ TIR TYR T, variants: [long_branch]}
+      - {codepoint: U+16D0, char: ᛐ, unicode_name: RUNIC LETTER SHORT-TWIG-TYR T, variants: [short_twig]}
+  - id: yf_bjarkan
+    name: bjarkan
+    translit: b
+    notes: Also p.
+    forms:
+      - {codepoint: U+16D2, char: ᛒ, unicode_name: RUNIC LETTER BERKANAN BEORC BJARKAN B, variants: [long_branch]}
+      - {codepoint: U+16D3, char: ᛓ, unicode_name: RUNIC LETTER SHORT-TWIG-BJARKAN B, variants: [short_twig]}
+  - id: yf_madr
+    name: maðr
+    translit: m
+    forms:
+      - {codepoint: U+16D8, char: ᛘ, unicode_name: RUNIC LETTER LONG-BRANCH-MADR M, variants: [long_branch]}
+      - {codepoint: U+16D9, char: ᛙ, unicode_name: RUNIC LETTER SHORT-TWIG-MADR M, variants: [short_twig]}
+  - id: yf_logr
+    name: lǫgr
+    translit: l
+    forms:
+      - {codepoint: U+16DA, char: ᛚ, unicode_name: RUNIC LETTER LAUKAZ LAGU LOGR L, variants: [long_branch, short_twig]}
+  - id: yf_yr
+    name: ýr
+    translit: R
+    notes: Word-final R (from Proto-Norse z); later merges with r and is used for y.
+    forms:
+      - {codepoint: U+16E6, char: ᛦ, unicode_name: RUNIC LETTER LONG-BRANCH-YR, variants: [long_branch]}
+      - {codepoint: U+16E7, char: ᛧ, unicode_name: RUNIC LETTER SHORT-TWIG-YR, variants: [short_twig]}

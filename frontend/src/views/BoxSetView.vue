@@ -20,10 +20,12 @@ import ShortcutHelp from '../components/boxes/ShortcutHelp.vue'
 import ZoomFrame from '../components/boxes/ZoomFrame.vue'
 import { useCatalogue } from '../composables/useCatalogue'
 import '../components/analysis/linearA.css'
+import { useScriptTerms } from '../state/scriptTerms'
 
 const route = useRoute()
 const router = useRouter()
 const set = useBoxSet()
+const TERMS = useScriptTerms() // "tablet" for Linear A, "inscription" for runes
 const { copy, boxes, loading, saving, error, conflict, changes, dirty, history } = set
 const SELECTED_ID = ref(null)
 const ZOOMER = ref(null)
@@ -404,7 +406,7 @@ watch(() => route.params.id, load, { immediate: true })
     <p v-else-if="error && !copy" role="alert" class="mt-6">{{ error }}</p>
 
     <div v-if="copy" class="mt-6 flex flex-col gap-8 lg:flex-row">
-      <section class="lg:w-3/5" aria-label="Tablet">
+      <section class="lg:w-3/5" :aria-label="TERMS.Object">
         <ShortcutHelp v-if="HELP" @close="HELP = false" />
         <div
           v-if="CAN_EDIT"
@@ -530,14 +532,14 @@ watch(() => route.params.id, load, { immediate: true })
           </button>
         </div>
         <p v-if="IMAGE_MISSING" role="alert" class="rounded-lg bg-card p-4">
-          The tablet image could not be loaded.
+          The {{ TERMS.object }} image could not be loaded.
         </p>
         <ZoomFrame v-else ref="ZOOMER">
           <BoxEditor
             ref="EDITOR"
             :badges="ORDERING ? ORDER_BADGES : BADGES"
             :image-url="`/api${copy.image_url}`"
-            :alt="copy.source.filename || 'Tablet'"
+            :alt="copy.source.filename || TERMS.Object"
             :boxes="boxes"
             :roles="READ"
             :markers="MARKERS"
@@ -560,8 +562,12 @@ watch(() => route.params.id, load, { immediate: true })
           You can look at these boxes but not change them. Click a box to see its sign.
         </p>
         <p v-else class="mt-2 text-sm text-ink/80">
+          <template v-if="!boxes.length"
+            >No boxes yet: choose <em>Draw a box</em> and drag around each sign on the
+            {{ TERMS.object }}, then name it.
+          </template>
           Drag a box to move it and its corners to resize it. In <em>Draw a box</em> mode, drag on
-          the tablet. Dashed boxes differ from where this copy started; boxes you drew or renamed
+          the {{ TERMS.object }}. Dashed boxes differ from where this copy started; boxes you drew or renamed
           stay grey until you save. Arrow keys move the selected box, Shift with arrows resizes it,
           Delete removes it, Ctrl+Z undoes your last edit.
         </p>
@@ -591,7 +597,7 @@ watch(() => route.params.id, load, { immediate: true })
         >
           <h2 id="selected-h" class="text-xl font-bold">Selected box</h2>
           <p v-if="!SELECTED" class="mt-2 text-ink/80">
-            Click a box on the tablet, or one in the list below.
+            Click a box on the {{ TERMS.object }}, or one in the list below.
           </p>
           <template v-else>
             <p class="mt-2 text-lg">

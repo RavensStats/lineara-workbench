@@ -2,6 +2,8 @@
 // Choose a sign: the model's guesses (when there are any) and a catalogue search, each sign
 // shown with its typical drawing, character, number and reading. Arrow keys move through
 // the results, Enter picks, Escape clears the search. Emits `pick` with the sign ID.
+// With a rune SCRIPT (the catalogue's `script`), runes are shown by glyph, name and
+// transliteration; the Linear A drawing search and Linear A guesses are left out.
 import { computed, ref, watch } from 'vue'
 import { useCatalogue } from '../../composables/useCatalogue'
 import SignPreview from './SignPreview.vue'
@@ -19,6 +21,15 @@ const emit = defineEmits(['pick'])
 
 const CATALOGUE = useCatalogue()
 const BY_SIGN = computed(() => Object.fromEntries(CATALOGUE.value.map((sign) => [sign.sign, sign])))
+const RUNIC = computed(() =>
+  CATALOGUE.value.some((sign) => sign.script && sign.script !== 'linear_a'),
+)
+const GUESSES = computed(() =>
+  RUNIC.value
+    ? props.candidates.filter((candidate) => BY_SIGN.value[candidate.sign])
+    : props.candidates,
+)
+const PLACEHOLDER = computed(() => (RUNIC.value ? 'fé, f, ᚠ…' : props.placeholder))
 const QUERY = ref('')
 const SKETCHING = ref(false) // the drawing pad is open (workbench, story B)
 const ACTIVE = ref(0)
@@ -48,11 +59,11 @@ function choose() {
 
 <template>
   <div>
-    <div v-if="candidates.length" class="mt-4">
+    <div v-if="GUESSES.length" class="mt-4">
       <h3 class="text-sm font-semibold">The model's guesses</h3>
       <div class="mt-1 flex flex-wrap gap-2">
         <button
-          v-for="candidate in candidates"
+          v-for="candidate in GUESSES"
           :key="candidate.sign"
           type="button"
           class="flex cursor-pointer items-center gap-2 rounded border border-ink/20 py-1 pr-2 pl-1 text-sm hover:bg-bar"
@@ -78,6 +89,7 @@ function choose() {
     <div class="mt-4 flex items-end justify-between gap-2">
       <label class="block text-sm font-semibold" :for="inputId">{{ label }}</label>
       <button
+        v-if="!RUNIC"
         type="button"
         class="cursor-pointer rounded border border-ink/30 px-2 py-0.5 text-sm hover:bg-bar"
         :aria-expanded="SKETCHING"
@@ -88,7 +100,7 @@ function choose() {
       </button>
     </div>
     <SketchPad
-      v-if="SKETCHING"
+      v-if="SKETCHING && !RUNIC"
       class="mt-2 rounded-lg bg-white/60 p-2"
       @pick="
         (sign) => {
@@ -106,7 +118,7 @@ function choose() {
       :aria-controls="LIST_ID"
       :aria-activedescendant="MATCHES.length ? `${LIST_ID}-${ACTIVE}` : undefined"
       aria-autocomplete="list"
-      :placeholder="placeholder"
+      :placeholder="PLACEHOLDER"
       autocomplete="off"
       class="mt-1 w-full rounded border border-ink/30 bg-white px-3 py-1.5"
       @keydown.down.prevent="move(1)"
@@ -145,7 +157,15 @@ function choose() {
           <span v-if="sign.preview_url" class="linear-a text-xl" aria-hidden="true">{{
             sign.glyph
           }}</span>
-          <span class="min-w-0 flex-1">
+          <span v-if="RUNIC" class="min-w-0 flex-1" data-testid="rune-match">
+            <span class="font-semibold">{{ sign.name }}</span>
+            <span class="ml-1.5 text-ink/80">{{ sign.reading }}</span>
+            <span class="block truncate text-xs text-ink/80"
+              ><span class="linear-a">{{ (sign.forms ?? []).join(' ') }}</span> ·
+              {{ sign.sign }}</span
+            >
+          </span>
+          <span v-else class="min-w-0 flex-1">
             <span class="font-semibold">{{ sign.sign }}</span>
             <span v-if="sign.reading" class="ml-1.5 text-ink/80">{{ sign.reading }}</span>
             <span

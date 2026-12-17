@@ -5,7 +5,7 @@ from threading import Thread
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from mysql.connector import Error as DatabaseError
-from backend.app import preflight, tablet_demo
+from backend.app import preflight, scripts, tablet_demo
 from backend.app.routes.reading_routes import router as reading_router
 from backend.app.routes.tablet_demo_routes import router as tablet_demo_router
 from backend.app.routes.user_routes import router as user_router
@@ -36,9 +36,13 @@ from backend.app.routes.invite_routes import router as invite_router
 async def lifespan(_app: FastAPI):
     # APP_ENV=production: refuse to start with an unsafe configuration (backend/app/preflight.py).
     preflight.run(_app)
+    # An unknown SCRIPT, or a rune inventory that cannot be read, stops startup here rather than
+    # failing every request (backend/app/scripts.py).
+    script = scripts.check()
     # Loading the models takes ~20-60 s on CPU; do it in the background at startup
     # so the first upload doesn't wait. PRELOAD_MODELS=0 turns it off (tests do).
-    if os.getenv("PRELOAD_MODELS", "1") != "0":
+    # A rune script has no reader, so no model is loaded and none needs to be installed.
+    if os.getenv("PRELOAD_MODELS", "1") != "0" and scripts.has_reader(script):
         Thread(target=tablet_demo.warm_up, name="warm-up", daemon=True).start()
     yield
 

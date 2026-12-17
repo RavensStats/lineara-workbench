@@ -8,6 +8,15 @@ class SiteConfig(BaseModel):
     registration_mode: Literal["open", "invite"] = Field(
         description="`invite`: registering needs an invite link; visitors may request one."
     )
+    script: str = Field(
+        default="linear_a",
+        description="The writing system signs are named in (the SCRIPT setting), e.g. "
+        "`linear_a` or `younger_futhark`.",
+    )
+    reader: bool = Field(
+        default=True,
+        description="Whether a sign reader reads uploads. Without one, boxes are drawn by hand.",
+    )
 
 
 class InviteRequestCreate(BaseModel):

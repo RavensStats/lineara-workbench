@@ -3,7 +3,7 @@ import re
 from datetime import datetime, timezone
 from typing import NamedTuple
 
-from backend.app import tablet_demo
+from backend.app import scripts, tablet_demo
 from backend.app.data_controller.data_controller import DataController
 from backend.app.model.correction import (
     CatalogueSign,
@@ -61,8 +61,27 @@ def _preview(sign: str) -> str:
     return f"/glyphs/{sign}/preview.png"
 
 
+def rune_catalogue(script: str) -> list[CatalogueSign]:
+    """The runes of a rune script (SCRIPT=elder_futhark etc.), in inventory order."""
+    return [
+        CatalogueSign(
+            sign=rune["id"],
+            name=rune["name"],
+            glyph=rune["chars"][0],
+            reading=rune["translit"],
+            script=script,
+            forms=rune["chars"],
+        )
+        for rune in scripts.rune_inventory(script)
+    ]
+
+
 def catalogue() -> list[CatalogueSign]:
-    """Signs a correction may propose: the classifier's classes, plus every Unicode Linear A sign."""
+    """Signs a correction may propose: the classifier's classes, plus every Unicode Linear A sign;
+    with a rune SCRIPT, that script's runes instead."""
+    script = scripts.active_script()
+    if script != scripts.LINEAR_A:
+        return rune_catalogue(script)
     classifier = tablet_demo.active_classifier()
     named = tablet_demo.sign_catalogue(classifier) if classifier else {}
     signs = {
@@ -97,6 +116,10 @@ def catalogue_spelling(sign: str) -> str:
 
 def catalogue_sign(proposed: str) -> str | None:
     """The catalogue's own spelling of `proposed` (AB01, ab001 and AB1 are one sign), or None."""
+    script = scripts.active_script()
+    if script != scripts.LINEAR_A:  # rune IDs such as yf_fe, in any case
+        wanted = proposed.strip().casefold()
+        return next((s.sign for s in rune_catalogue(script) if s.sign.casefold() == wanted), None)
     key = sign_key(proposed)
     return next((sign.sign for sign in catalogue() if sign_key(sign.sign) == key), None)
 
