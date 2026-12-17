@@ -147,15 +147,11 @@ def candidates(data: bytes, top: int = 12) -> list[tuple[str, float]]:
     found = scorer()
     if found is None:
         raise FileNotFoundError("The sign reader is not installed.")
-    if not tablet_demo.INFERENCE_LOCK.acquire(timeout=BUSY_SECONDS):
-        raise SketchBusy("The reader is busy. Try again in a moment.")
     try:
-        import torch
-
-        torch.set_num_threads(tablet_demo.INFERENCE_THREADS)
-        _probs, _neighbours, blend = found.scores([pen])
-    finally:
-        tablet_demo.INFERENCE_LOCK.release()
+        with tablet_demo.inference_slot(wait=BUSY_SECONDS):
+            _probs, _neighbours, blend = found.scores([pen])
+    except tablet_demo.ReaderBusy as error:
+        raise SketchBusy("The reader is busy. Try again in a moment.") from error
     order = np.argsort(-blend[0])
     return [
         (found.names[i], float(blend[0][i])) for i in order if found.names[i] != "unidentified"

@@ -59,3 +59,21 @@ def notifications(monkeypatch):
     recorder = RecordedNotifications()
     monkeypatch.setattr(module, "SINK", recorder)
     return recorder
+
+
+@pytest.fixture(autouse=True)
+def unpinned_test_weights(monkeypatch):
+    """Tests load fake weight files; test_model_integrity.py turns the check back on."""
+    from backend.app import model_integrity
+
+    monkeypatch.setattr(model_integrity, "ENFORCE", False)
+
+
+@pytest.fixture(autouse=True)
+def fresh_demo_cache():
+    """The HT13 demo caches its answers per model; tests swap the model, so start empty."""
+    from backend.app import tablet_demo
+
+    tablet_demo.clear_demo_cache()
+    yield
+    tablet_demo.clear_demo_cache()

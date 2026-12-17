@@ -45,22 +45,27 @@ CREDIT = {
 
 
 class DocumentUnavailable(Exception):
-    """The tablet is not cached and could not be fetched from lineara.eu."""
+    """Kept for callers that still catch it; documents are no longer fetched on request."""
+
+
+class TabletNotCached(ValueError):
+    """The tablet is not in this server's downloaded corpus."""
+
+
+MAX_SLUG = 64
 
 
 def load_document(slug: str) -> dict:
-    """A tablet's lineara.eu record, from the cache or fetched once into it."""
-    if not SLUG.fullmatch(slug):
+    """A tablet's lineara.eu record from the downloaded corpus.
+
+    Requests never fetch from lineara.eu: an unknown or uncached slug is TabletNotCached (404).
+    Downloading the corpus is the admin's job (POST /tablets/download, scripts/fetch_corpus.py),
+    so visitors cannot make the server send requests to the data source."""
+    if len(slug) > MAX_SLUG or not SLUG.fullmatch(slug):
         raise ValueError(f"Not a tablet id: {slug!r}")
     path = fetch.cache_path(slug)
-    if not path.exists():
-        try:
-            raw = fetch._get(fetch.DOC_URL.format(slug=slug), retries=1)
-            json.loads(raw)  # validate before writing, as la.fetch does
-        except Exception as error:  # noqa: BLE001 - network or not a document
-            raise DocumentUnavailable(slug) from error
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(raw)
+    if not path.is_file():
+        raise TabletNotCached(slug)
     return json.loads(path.read_text(encoding="utf-8"))
 
 

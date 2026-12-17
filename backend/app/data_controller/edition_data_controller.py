@@ -106,6 +106,51 @@ class EditionDataController(DataController):
             )
         ]
 
+    def released_state(self) -> dict[str, dict]:
+        """For every tablet with a release open to everyone, everything `_editions` reads for
+        anonymous visitors: {slug: {"releases": [...] oldest first, "counts": {release id: (votes,
+        reviewers)}, "override": row or None}}. Three queries on one connection, so a search over
+        every accepted edition does not open connections per tablet."""
+        with self.connection() as connection:
+            cursor = connection.cursor(dictionary=True)
+            try:
+                cursor.execute(
+                    f"SELECT {RELEASE_COLUMNS} {RELEASE_FROM} WHERE s.everyone <> 'none' "
+                    "ORDER BY r.tablet_slug, r.created_at, r.id"
+                )
+                releases = [_decoded(row) for row in cursor.fetchall()]
+                cursor.execute(
+                    "SELECT v.tablet_slug, v.release_id, COUNT(*) AS votes, "
+                    "COALESCE(SUM(u.is_reviewer), 0) AS reviewers "
+                    "FROM edition_vote v JOIN `user` u ON u.id = v.user_id "
+                    "WHERE u.can_vote GROUP BY v.tablet_slug, v.release_id"
+                )
+                votes = cursor.fetchall()
+                cursor.execute(
+                    "SELECT o.tablet_slug, o.release_id, u.username AS admin, o.comment, o.created_at "
+                    "FROM edition_override o LEFT JOIN `user` u ON u.id = o.admin_id "
+                    "WHERE o.cleared_at IS NULL ORDER BY o.created_at, o.id"
+                )
+                overrides = cursor.fetchall()
+            finally:
+                cursor.close()
+        state: dict[str, dict] = {}
+        for row in releases:
+            state.setdefault(row["tablet_slug"], {"releases": [], "counts": {}, "override": None})[
+                "releases"
+            ].append(row)
+        for row in votes:
+            if row["tablet_slug"] in state:
+                state[row["tablet_slug"]]["counts"][row["release_id"]] = (
+                    int(row["votes"]),
+                    int(row["reviewers"]),
+                )
+        for row in overrides:  # oldest first, so the newest live override is kept
+            slug = row.pop("tablet_slug")
+            if slug in state:
+                state[slug]["override"] = row
+        return state
+
     # Votes. Only accounts that may vote are counted; their votes are kept while they may not.
 
     def vote_counts(self, slug: str) -> dict[int, tuple[int, int]]:
