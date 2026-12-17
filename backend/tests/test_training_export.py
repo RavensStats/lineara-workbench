@@ -192,7 +192,7 @@ def test_copies_whose_image_is_gone_are_listed_not_zipped(admin, stores):
 
 
 def test_only_admins_export(monkeypatch, stores):
-    monkeypatch.setenv("SIGN_REVIEWERS", "boss")
+    monkeypatch.setenv("SIGN_REVIEWERS", "boss@ase3.com")
     with logged_in(monkeypatch, reviewer=True) as reviewer:
         assert reviewer.get("/admin/export/corrections").status_code == 403
         assert reviewer.get("/admin/export/corrections.zip").status_code == 403
@@ -210,7 +210,7 @@ def test_the_query_leaves_deleted_boxes_out(monkeypatch):
     connection = MagicMock()
     cursor = connection.cursor.return_value
     cursor.fetchall.side_effect = [
-        [{"id": 1, "is_admin": 0, "is_reviewer": 1, "owner_username": "rev"}],
+        [{"id": 1, "owner_id": 5, "is_admin": 0, "is_reviewer": 1, "owner_email": "rev@ase3.com"}],
         [{"set_id": 1, "id": 5}],
     ]
     monkeypatch.setattr("mysql.connector.connect", lambda **kwargs: connection)

@@ -13,6 +13,8 @@ services:
     volumes:
       - ase_mysql_data:/var/lib/mysql
       - ./backend/app/database/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+      # Development and tests only: the dev@ase3.com / dev admin. Never mount it in production.
+      - ./backend/app/database/dev-seed.sql:/docker-entrypoint-initdb.d/002-dev-seed.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
